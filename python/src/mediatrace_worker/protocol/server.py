@@ -5,7 +5,7 @@ import platform
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -24,9 +24,26 @@ from mediatrace_worker.analyzers.static_html import StaticHtmlAnalyzer
 from mediatrace_worker.browser.profile_manager import ProfileManager
 from mediatrace_worker.core.capabilities import detect_python_capabilities
 from mediatrace_worker.core.inventory import installed_versions, inventory_sha256
+from mediatrace_worker.core.leases import (
+    LeaseDescriptor,
+    LeaseError,
+    find_lease,
+    redeem_secret,
+    resolve_job_directory,
+)
 from mediatrace_worker.core.limits import WorkerLimits
 from mediatrace_worker.core.operations import OperationRegistry
 from mediatrace_worker.core.self_test import run_offline_self_test
+from mediatrace_worker.downloaders.base import (
+    BaseDownloadEngine,
+    DownloadContext,
+    DownloadEngineError,
+)
+from mediatrace_worker.downloaders.ffmpeg_engine import FfmpegDownloadEngine
+from mediatrace_worker.downloaders.ffprobe_validate import FfprobeSummary, validate_output
+from mediatrace_worker.downloaders.httpx_downloader import HttpxDownloadEngine
+from mediatrace_worker.downloaders.streamlink_downloader import StreamlinkDownloadEngine
+from mediatrace_worker.downloaders.ytdlp_downloader import YtDlpDownloadEngine
 from mediatrace_worker.http.client_factory import create_http_client
 from mediatrace_worker.protocol.diagnostics import write_stderr
 from mediatrace_worker.protocol.errors import WorkerRpcError
@@ -37,6 +54,7 @@ from mediatrace_worker.protocol.messages import (
     BrowserOpenParams,
     BrowserOperationParams,
     CancelEnvelope,
+    DownloadStartParams,
     EventEnvelope,
     RequestEnvelope,
     ResponseEnvelope,
@@ -55,6 +73,79 @@ _EVENT_NAME_BY_STATE: dict[str, str] = {
     "Failed": "analysis.failed",
     "Cancelled": "analysis.cancelled",
 }
+
+
+def _find_lease_optional(leases: list[LeaseDescriptor], purpose: str) -> LeaseDescriptor | None:
+    matches = [lease for lease in leases if lease.purpose == purpose]
+    return matches[0] if matches else None
+
+
+def _ffprobe_summary_from_fields(fields: dict[str, Any] | None) -> FfprobeSummary | None:
+    """Recovers FfprobeSummary from FfmpegDownloadEngine's own completed-evidence fields.
+
+    FfmpegDownloadEngine self-validates via ffprobe as the last step of execute() and
+    reports the result through completed_evidence(extra=...) - this reads that same
+    data back out instead of re-running ffprobe a second time in _run_download.
+    """
+    if not fields:
+        return None
+    stream_count = fields.get("streamCount")
+    codecs_raw = fields.get("codecs")
+    if not isinstance(stream_count, int) or not isinstance(codecs_raw, list):
+        return None
+    codecs_list = cast("list[object]", codecs_raw)
+    duration = fields.get("durationSeconds")
+    return FfprobeSummary(
+        durationSeconds=float(duration) if isinstance(duration, (int, float)) else None,
+        streamCount=stream_count,
+        codecs=tuple(codec for codec in codecs_list if isinstance(codec, str)),
+        container=None,
+    )
+
+
+def _download_terminal_payload(
+    *, error: BaseException | None = None, summary: FfprobeSummary | None = None
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    if error is not None:
+        if isinstance(error, DownloadEngineError):
+            # DownloadEngineError's own message is already redacted by contract (see
+            # downloaders/base.py) - safe to surface verbatim.
+            code, is_retryable, safe_message = error.code, error.is_retryable, str(error)[:4000]
+        elif isinstance(error, LeaseError):
+            # LeaseError messages (core/leases.py) only ever reference an opaque lease
+            # id or a generic shape/expiry description - never a raw URL or header
+            # value - so they are also safe to surface verbatim. SEC-001 ("secret lease
+            # failure") is the specific typed code for this whole exception family.
+            code, is_retryable, safe_message = "SEC-001", False, str(error)[:4000]
+        else:
+            # Any other exception type is NOT guaranteed redacted (e.g. a raw httpx/
+            # yt-dlp/streamlink exception can embed the resolved URL or headers in its
+            # own message) - never put str(exc) on the wire here. Only the exception
+            # type name is safe, matching orchestrator.py's StageRun.error_code pattern
+            # for the analogous analysis-side case.
+            code, is_retryable = "DL-001", False
+            safe_message = f"the download failed unexpectedly ({type(error).__name__})"
+        payload["error"] = {
+            "contractVersion": 1,
+            "code": code,
+            "severity": "Error",
+            "userMessageKey": "error.download.failed",
+            "safeTechnicalMessage": safe_message,
+            "isRetryable": is_retryable,
+            "recommendedAction": "Reanalyze"
+            if code == "DL-003"
+            else ("Retry" if is_retryable else "None"),
+            "safeContext": {},
+        }
+    if summary is not None:
+        payload["ffprobe"] = {
+            "durationSeconds": summary.durationSeconds,
+            "streamCount": summary.streamCount,
+            "codecs": list(summary.codecs),
+            "container": summary.container,
+        }
+    return payload
 
 
 @dataclass(slots=True)
@@ -140,7 +231,7 @@ class ProtocolServer:
             "browser.open": self._browser_open,
             "browser.rescan": self._browser_rescan,
             "browser.close": self._browser_close,
-            "download.start": self._not_implemented,
+            "download.start": self._download_start,
         }
         handler = handlers.get(request.method)
         if handler is None:
@@ -275,6 +366,113 @@ class ProtocolServer:
             },
             tool_versions=tool_versions,
             configuration_fingerprint=inventory_sha256(tool_versions),
+        )
+
+    async def _download_start(self, request: RequestEnvelope) -> dict[str, Any]:
+        params = DownloadStartParams.model_validate(request.params)
+        try:
+            await self.operations.start(
+                params.operationId, lambda: self._run_download(params.operationId, params)
+            )
+        except ValueError as exc:
+            raise WorkerRpcError("RPC-409", str(exc)) from exc
+        return {"operationId": params.operationId, "accepted": True}
+
+    async def _run_download(self, operation_id: str, params: DownloadStartParams) -> None:
+        sequence = 0
+        state = "Failed"
+        error: BaseException | None = None
+        summary: FfprobeSummary | None = None
+        try:
+            job_directory = resolve_job_directory(params.jobDirectoryLease)
+            context = self._build_download_context(params, job_directory.path)
+            engine = self._select_download_engine(params.engine, context)
+
+            completed_fields: dict[str, Any] | None = None
+            async for evidence in engine.execute(context):
+                if evidence.kind == "download.completed":
+                    completed_fields = evidence.fields
+                await self._send_event(
+                    operation_id, "download.evidence", sequence, evidence.model_dump(mode="json")
+                )
+                sequence += 1
+
+            # FfmpegDownloadEngine already self-validates its own output via ffprobe as
+            # the last step of execute() and reports the summary in its own completed
+            # evidence's fields; every other engine doesn't self-validate, so this is
+            # the one place those attempts get the same mandatory FFprobe gate
+            # (07-download-pipeline.md section 8: "Worker reports execution success with
+            # temp output and FFprobe summary") without running ffprobe a second time
+            # over what Ffmpeg's engine already validated.
+            summary = (
+                _ffprobe_summary_from_fields(completed_fields)
+                if params.engine == "Ffmpeg"
+                else await validate_output(
+                    context.output_path, timeout_seconds=float(params.limits.timeoutSeconds)
+                )
+            )
+            state = "Completed"
+        except asyncio.CancelledError:
+            await self._send_event(
+                operation_id, "download.cancelled", sequence, _download_terminal_payload()
+            )
+            raise
+        except (DownloadEngineError, LeaseError, ValueError) as exc:
+            error = exc
+        except Exception as exc:
+            write_stderr(
+                "download.run_failed", operationId=operation_id, exceptionType=type(exc).__name__
+            )
+            error = exc
+
+        event_name = "download.completed" if state == "Completed" else "download.failed"
+        await self._send_event(
+            operation_id,
+            event_name,
+            sequence,
+            _download_terminal_payload(error=error, summary=summary),
+        )
+
+    def _select_download_engine(self, engine: str, context: DownloadContext) -> BaseDownloadEngine:
+        if engine == "Httpx":
+            client = self._ensure_http_client()
+            host = (urlsplit(context.url).hostname or "").casefold()
+            policy = NetworkTargetPolicy(approved_hosts=frozenset({host}))
+            return HttpxDownloadEngine(client, policy)
+        if engine == "YtDlp":
+            return YtDlpDownloadEngine()
+        if engine == "Streamlink":
+            return StreamlinkDownloadEngine()
+        if engine == "Ffmpeg":
+            return FfmpegDownloadEngine()
+        raise DownloadEngineError("DL-001", f"unknown download engine: {engine}")
+
+    def _build_download_context(
+        self, params: DownloadStartParams, job_directory: Path
+    ) -> DownloadContext:
+        url_purpose = "page-url" if params.engine in ("YtDlp", "Streamlink") else "direct-url"
+        url_content = redeem_secret(find_lease(params.secretLeases, url_purpose))
+        if not url_content.url:
+            raise DownloadEngineError("SEC-001", f"{url_purpose} lease did not carry a url")
+
+        format_selector: str | None = None
+        format_lease = _find_lease_optional(params.secretLeases, "format-selection")
+        if format_lease is not None:
+            format_selector = redeem_secret(format_lease).formatKey
+
+        headers: dict[str, str] = {}
+        headers_lease = _find_lease_optional(params.secretLeases, "request-headers")
+        if headers_lease is not None:
+            headers = redeem_secret(headers_lease).headers
+
+        return DownloadContext(
+            operation_id=params.operationId,
+            job_directory=job_directory,
+            temporary_relative_file_name=params.temporaryRelativeFileName,
+            url=url_content.url,
+            format_selector=format_selector,
+            headers=headers,
+            timeout_seconds=params.limits.timeoutSeconds,
         )
 
     async def _browser_open(self, request: RequestEnvelope) -> dict[str, Any]:

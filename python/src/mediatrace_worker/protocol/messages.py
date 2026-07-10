@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
@@ -10,6 +12,8 @@ PROTOCOL_MAX = "1.0"
 PROTOCOL_VERSION = PROTOCOL_MAX
 _IDENTIFIER_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
 _METHOD_PATTERN = r"^[a-z][a-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+$"
+_UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+_TEMP_FILENAME_FORBIDDEN_PATTERN = r"(^|[\\/])\.\.([\\/]|$)|[:*?\"<>|]"
 _MAX_DEPTH = 12
 _MAX_COLLECTION_ITEMS = 1_000
 _MAX_STRING_CHARS = 65_536
@@ -71,6 +75,43 @@ class BrowserOpenParams(StrictModel):
 
 class BrowserOperationParams(StrictModel):
     operationId: str = Field(pattern=_IDENTIFIER_PATTERN)
+
+
+class LeaseDescriptor(StrictModel):
+    leaseId: str = Field(pattern=_UUID_PATTERN)
+    purpose: str = Field(min_length=1, max_length=100)
+    expiresAtUtc: datetime
+    accessMode: Literal["ReadOnce", "WriteJobDirectory"]
+    expectedContentType: str = Field(min_length=1, max_length=100)
+
+
+class DownloadExecutionLimits(StrictModel):
+    timeoutSeconds: int = Field(ge=1, le=86400)
+    stdoutBytes: int = Field(ge=1024, le=33_554_432)
+    stderrBytes: int = Field(ge=1024, le=33_554_432)
+
+
+class DownloadStartParams(StrictModel):
+    schemaVersion: Literal[1] = 1
+    operationId: str = Field(pattern=_IDENTIFIER_PATTERN)
+    planId: str = Field(pattern=_UUID_PATTERN)
+    engine: Literal["Httpx", "YtDlp", "Streamlink", "Ffmpeg"]
+    jobDirectoryLease: LeaseDescriptor
+    temporaryRelativeFileName: str = Field(min_length=1, max_length=240)
+    secretLeases: list[LeaseDescriptor] = Field(
+        default_factory=lambda: list[LeaseDescriptor](), max_length=8
+    )
+    limits: DownloadExecutionLimits
+
+    @model_validator(mode="after")
+    def job_directory_lease_is_write_mode(self) -> DownloadStartParams:
+        if self.jobDirectoryLease.accessMode != "WriteJobDirectory":
+            raise ValueError("jobDirectoryLease must use WriteJobDirectory access mode")
+        if any(lease.accessMode != "ReadOnce" for lease in self.secretLeases):
+            raise ValueError("secretLeases entries must use ReadOnce access mode")
+        if re.search(_TEMP_FILENAME_FORBIDDEN_PATTERN, self.temporaryRelativeFileName):
+            raise ValueError("temporaryRelativeFileName contains forbidden characters")
+        return self
 
 
 class RequestEnvelope(StrictModel):

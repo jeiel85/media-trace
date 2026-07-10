@@ -59,8 +59,15 @@ public sealed class WorkerIpcClientIntegrationTests
     }
 
     [TestMethod]
-    public async Task SendAsync_UnimplementedMethod_ThrowsWorkerRpcException()
+    public async Task SendAsync_DownloadStartWithMalformedParams_ThrowsRpc400()
     {
+        // download.start was the last mandatory method still unimplemented (RPC-501)
+        // when this test was first written in GOAL 8; GOAL 9 wired it up for real
+        // (protocol/server.py's _download_start), so malformed/empty params now fail
+        // real pydantic validation (RPC-400) instead of the old blanket "not
+        // implemented" response - see python/tests/test_server.py's
+        // test_server_mandatory_methods_are_recognized for the equivalent worker-side
+        // assertion, updated the same way.
         if (!RealWorkerIsAvailable)
         {
             Assert.Inconclusive("Real worker .venv is not present in this environment.");
@@ -80,7 +87,7 @@ public sealed class WorkerIpcClientIntegrationTests
 
             WorkerRpcException ex = await Assert.ThrowsExactlyAsync<WorkerRpcException>(
                 () => client.SendAsync("download.start", null, null, cts.Token));
-            Assert.AreEqual("RPC-501", ex.Code);
+            Assert.AreEqual("RPC-400", ex.Code);
         }
         finally
         {

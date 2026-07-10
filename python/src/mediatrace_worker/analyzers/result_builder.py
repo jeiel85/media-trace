@@ -129,12 +129,12 @@ def _format_dict(member: MediaCandidate, *, duration_seconds: float | None) -> d
 
 
 def _candidate_dict(
-    scored: ScoredCandidate, protection_status: str, now: datetime
+    scored: ScoredCandidate, protection_status: str, now: datetime, candidate_id: str
 ) -> dict[str, Any]:
     primary = scored.group.primary
     duration_seconds = _page_duration_seconds(scored.group.members)
     return {
-        "id": str(uuid.uuid4()),
+        "id": candidate_id,
         "sourceType": _source_type(primary),
         "displayUrl": redact_url(str(primary.sourceUrl)),
         "requestUrlSecretReferenceId": None,
@@ -227,6 +227,7 @@ def build_analysis_result(
     created_at_utc: datetime,
     completed_at_utc: datetime | None,
     error: dict[str, Any] | None = None,
+    candidate_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Build the redacted, immutable AnalysisResultV1-shaped snapshot dict.
 
@@ -234,10 +235,24 @@ def build_analysis_result(
     already fingerprinted (fingerprint.py), scored (scoring.py) and gated
     (protection_gate.py) by the caller. This function only maps that data onto the
     canonical wire contract; it performs no additional analysis.
+
+    ``candidate_ids``, when given, assigns each final candidate's id up front
+    (one per ``scored_candidates`` entry, same order) instead of generating it
+    here - the caller (AnalysisOrchestrator) needs the id before this function
+    returns, to emit a matching ``candidate.sourceUrl`` evidence event the host
+    uses to mint a SecretStore reference for that exact candidate.
     """
     now = datetime.now(UTC)
     all_members = [m for scored, _status in scored_candidates for m in scored.group.members]
-    candidates = [_candidate_dict(scored, status, now) for scored, status in scored_candidates]
+    ids = (
+        candidate_ids
+        if candidate_ids is not None
+        else [str(uuid.uuid4()) for _ in scored_candidates]
+    )
+    candidates = [
+        _candidate_dict(scored, status, now, candidate_id)
+        for candidate_id, (scored, status) in zip(ids, scored_candidates, strict=True)
+    ]
 
     unblocked = [
         (c, scored)

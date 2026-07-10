@@ -5,6 +5,7 @@ using System.Windows;
 using MediaTrace.App.Services;
 using MediaTrace.App.ViewModels;
 using MediaTrace.PythonBridge;
+using MediaTrace.Security;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -50,6 +51,7 @@ public partial class App : Application
 
         services.AddSingleton<IWorkerSupervisor>(_ => new WorkerSupervisor(pythonProjectRoot));
         services.AddSingleton(sp => new WorkerConnection(sp.GetRequiredService<IWorkerSupervisor>(), hostVersion));
+        services.AddSingleton<SecretStore>();
         services.AddTransient<AnalyzeViewModel>();
         services.AddTransient<MainWindow>();
     }

@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Text;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaTrace.App.Services;
 using MediaTrace.Contracts;
 using MediaTrace.PythonBridge;
+using MediaTrace.Security;
 
 namespace MediaTrace.App.ViewModels;
 
@@ -16,11 +19,14 @@ namespace MediaTrace.App.ViewModels;
 public sealed partial class AnalyzeViewModel : ObservableObject
 {
     private readonly WorkerConnection _connection;
+    private readonly SecretStore _secretStore;
+    private readonly Dictionary<Guid, string> _candidateSourceUrlLeases = [];
     private string? _activeOperationId;
 
-    public AnalyzeViewModel(WorkerConnection connection)
+    public AnalyzeViewModel(WorkerConnection connection, SecretStore secretStore)
     {
         _connection = connection;
+        _secretStore = secretStore;
     }
 
     [ObservableProperty]
@@ -52,6 +58,7 @@ public sealed partial class AnalyzeViewModel : ObservableObject
     {
         ErrorMessage = null;
         Candidates.Clear();
+        _candidateSourceUrlLeases.Clear();
         HasProtectedCandidates = false;
         IsAnalyzing = true;
         StatusMessage = "Connecting to the analysis worker...";
@@ -139,7 +146,11 @@ public sealed partial class AnalyzeViewModel : ObservableObject
         }
     }
 
-    private void HandleEvent(WorkerEvent evt, TaskCompletionSource completion)
+    // internal (not private): AnalyzeViewModelTests exercises event handling directly
+    // with hand-built WorkerEvent payloads, since driving a real worker to a
+    // candidate-producing analysis.evidence stream needs a network fixture this test
+    // project doesn't have yet - see AnalyzeViewModelTests for what this covers.
+    internal void HandleEvent(WorkerEvent evt, TaskCompletionSource completion)
     {
         switch (evt.Event)
         {
@@ -155,15 +166,48 @@ public sealed partial class AnalyzeViewModel : ObservableObject
         }
     }
 
-    private void ApplyProgressEvidence(IDictionary<string, object?> payload)
+    internal void ApplyProgressEvidence(IDictionary<string, object?> payload)
     {
         string? engine = payload.TryGetValue("engine", out object? engineValue) ? engineValue as string : null;
         string? kind = payload.TryGetValue("kind", out object? kindValue) ? kindValue as string : null;
+
+        if (kind == "candidate.sourceUrl")
+        {
+            CaptureCandidateSourceUrl(payload);
+            return;
+        }
+
         if (engine is not null && kind is not null)
             StatusMessage = $"{engine}: {kind}";
     }
 
-    private void ApplyFinalResult(IDictionary<string, object?> payload)
+    /// <summary>
+    /// The raw candidate URL crosses the wire only in this transient evidence event -
+    /// the persisted AnalysisResultV1.candidates[].displayUrl is always redacted (see
+    /// orchestrator.py's candidate.sourceUrl evidence and 03-domain-model.md section 13).
+    /// Storing it here, keyed by the same candidate id the terminal event will report,
+    /// lets ApplyFinalResult enrich each AnalysisCandidate with a real
+    /// RequestUrlSecretReferenceId - Python always sends that field as null by design.
+    /// </summary>
+    private void CaptureCandidateSourceUrl(IDictionary<string, object?> payload)
+    {
+        if (!payload.TryGetValue("fields", out object? fieldsValue) || fieldsValue is not JsonElement fields)
+            return;
+        if (!fields.TryGetProperty("candidateId", out JsonElement candidateIdElement))
+            return;
+        if (!fields.TryGetProperty("sourceUrl", out JsonElement sourceUrlElement))
+            return;
+        if (!Guid.TryParse(candidateIdElement.GetString(), out Guid candidateId))
+            return;
+        string? sourceUrl = sourceUrlElement.GetString();
+        if (string.IsNullOrEmpty(sourceUrl))
+            return;
+
+        string leaseId = _secretStore.StoreSecret(Encoding.UTF8.GetBytes(sourceUrl), TimeSpan.FromMinutes(30));
+        _candidateSourceUrlLeases[candidateId] = leaseId;
+    }
+
+    internal void ApplyFinalResult(IDictionary<string, object?> payload)
     {
         AnalysisResultV1 result;
         try
@@ -178,7 +222,12 @@ public sealed partial class AnalyzeViewModel : ObservableObject
         }
 
         foreach (AnalysisCandidate candidate in result.Candidates.OrderByDescending(c => c.Score))
-            Candidates.Add(new CandidateViewModel(candidate, result.RecommendedCandidateId == candidate.Id));
+        {
+            AnalysisCandidate enriched = _candidateSourceUrlLeases.TryGetValue(candidate.Id, out string? leaseId)
+                ? candidate with { RequestUrlSecretReferenceId = Guid.Parse(leaseId) }
+                : candidate;
+            Candidates.Add(new CandidateViewModel(enriched, result.RecommendedCandidateId == candidate.Id));
+        }
 
         HasProtectedCandidates = result.ProtectionStatus != ProtectionStatus.None;
 

@@ -211,6 +211,35 @@ class TestStageRunsAndSnapshot:
         assert events[-1].fields["state"] == "ProtectedMediaDetected"
 
 
+class TestCandidateSourceUrlEvidence:
+    @pytest.mark.asyncio()
+    async def test_emits_sourceUrl_evidence_matching_final_candidate_id(self) -> None:
+        raw_url = "https://cdn.example.com/raw.mp4?token=super-secret-signed-value"
+        ytdlp = _FakeAdapter(
+            "yt-dlp", candidates=[_candidate("yt-dlp", sourceUrl=HttpUrl(raw_url))]
+        )
+        orchestrator = AnalysisOrchestrator(extractor_chain=[ytdlp], static_html_analyzer=None)
+        events = await _drain(orchestrator, _context())
+
+        source_url_events = [e for e in events if e.kind == "candidate.sourceUrl"]
+        assert len(source_url_events) == 1
+        assert source_url_events[0].fields["sourceUrl"] == raw_url
+
+        snapshot = events[-1].fields
+        assert snapshot["candidates"][0]["id"] == source_url_events[0].fields["candidateId"]
+        # The persisted candidate only ever carries a redacted display URL - the raw
+        # URL is exclusively available through the transient sourceUrl evidence event.
+        assert snapshot["candidates"][0]["displayUrl"] != source_url_events[0].fields["sourceUrl"]
+
+    @pytest.mark.asyncio()
+    async def test_no_candidates_emits_no_sourceUrl_evidence(self) -> None:
+        ytdlp = _FakeAdapter("yt-dlp", candidates=[])
+        orchestrator = AnalysisOrchestrator(extractor_chain=[ytdlp], static_html_analyzer=None)
+        events = await _drain(orchestrator, _context())
+
+        assert not [e for e in events if e.kind == "candidate.sourceUrl"]
+
+
 class TestCancellation:
     @pytest.mark.asyncio()
     async def test_cancellation_mid_stage_yields_cancelled_snapshot_then_propagates(self) -> None:

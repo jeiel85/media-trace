@@ -17,6 +17,10 @@
     <EmbeddedResource Update="Resources\Strings.*.xaml" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="MediaTrace.App.UiTests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -100,6 +101,25 @@ class AnalysisOrchestrator:
                 scored = score_candidate_group(group, protection)
                 scored_with_status.append((scored, protection.status))
 
+            candidate_ids = [str(uuid.uuid4()) for _ in scored_with_status]
+            for candidate_id, (scored, _status) in zip(
+                candidate_ids, scored_with_status, strict=True
+            ):
+                # Raw, unredacted source URL - crosses the wire only in this transient
+                # evidence event (never in the persisted/redacted snapshot below) so the
+                # host can mint a SecretStore reference for this exact candidate id
+                # before it ever sees the terminal event (ADR 0007 / 03-domain-model.md
+                # section 13: "the host derives WorkerExecutionRequestV1... The Python
+                # worker never receives [DownloadPlan] directly").
+                yield AnalyzerEvidence(
+                    engine="orchestrator",
+                    kind="candidate.sourceUrl",
+                    fields={
+                        "candidateId": candidate_id,
+                        "sourceUrl": str(scored.group.primary.sourceUrl),
+                    },
+                )
+
             if cancelled:
                 state = "Cancelled"
             elif not stage_runs:
@@ -125,6 +145,7 @@ class AnalysisOrchestrator:
                 created_at_utc=created_at,
                 completed_at_utc=datetime.now(UTC),
                 error=build_failure_error(stage_runs) if state == "Failed" else None,
+                candidate_ids=candidate_ids,
             )
             yield AnalyzerEvidence(engine="orchestrator", kind="analysis.snapshot", fields=snapshot)
 
