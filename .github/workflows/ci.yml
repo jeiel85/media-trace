@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  dotnet:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore --locked-mode
+
+      - name: Build
+        run: dotnet build --no-restore
+
+      - name: Test
+        run: dotnet test --no-build
+
+  python:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: python/.python-version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies
+        working-directory: python
+        run: uv sync --frozen --group test --group quality
+
+      - name: Ruff format check
+        working-directory: python
+        run: uv run ruff format --check src/ tests/
+
+      - name: Ruff lint
+        working-directory: python
+        run: uv run ruff check src/ tests/
+
+      - name: Pyright
+        working-directory: python
+        run: uv run pyright
+
+      - name: Pytest
+        working-directory: python
+        run: uv run pytest

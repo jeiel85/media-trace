@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\MediaTrace.Application\MediaTrace.Application.csproj" />
+    <ProjectReference Include="..\MediaTrace.Domain\MediaTrace.Domain.csproj" />
+    <ProjectReference Include="..\MediaTrace.Contracts\MediaTrace.Contracts.csproj" />
+    <ProjectReference Include="..\MediaTrace.Tooling\MediaTrace.Tooling.csproj" />
+    <ProjectReference Include="..\MediaTrace.Security\MediaTrace.Security.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediatrace.local/contracts/toolchain-lock-v2.schema.json",
+  "title": "ToolchainLockV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "mode",
+    "generatedAtUtc",
+    "tools"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 2
+    },
+    "mode": {
+      "enum": [
+        "template",
+        "locked"
+      ]
+    },
+    "generatedAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/tool"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "python-worker"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "ffmpeg"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "ffprobe"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "chromium"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "id": {
+                "const": "uv"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "required",
+        "version",
+        "executableRelativePath",
+        "source",
+        "integrity",
+        "license"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "python-worker",
+            "ffmpeg",
+            "ffprobe",
+            "chromium",
+            "uv"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "managed-worker",
+            "native-tool",
+            "browser",
+            "build-tool"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "executableRelativePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260,
+          "not": {
+            "pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)"
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "distribution",
+            "url"
+          ],
+          "properties": {
+            "distribution": {
+              "enum": [
+                "application-bundle",
+                "verified-download",
+                "playwright-managed"
+              ]
+            },
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uri"
+            }
+          }
+        },
+        "integrity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "algorithm",
+            "scope",
+            "sha256"
+          ],
+          "properties": {
+            "algorithm": {
+              "const": "SHA-256"
+            },
+            "scope": {
+              "enum": [
+                "file",
+                "directory-manifest"
+              ]
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$"
+            }
+          }
+        },
+        "license": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "spdxExpression",
+            "noticePath"
+          ],
+          "properties": {
+            "spdxExpression": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "noticePath": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 260
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "locked"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tools": {
+            "items": {
+              "properties": {
+                "version": {
+                  "not": {
+                    "pattern": "^(REPLACE|UNPINNED|0\\.0\\.0)$"
+                  }
+                },
+                "integrity": {
+                  "properties": {
+                    "sha256": {
+                      "not": {
+                        "const": "0000000000000000000000000000000000000000000000000000000000000000"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+issue_id,goal,title,depends_on,requirements,acceptance_tests,primary_output,definition_of_done
+MT-001,0,Create revised .NET solution and dependency graph,,"NFR-001,NFR-006,NFR-017,NFR-018","AT-043,AT-047",buildable WPF solution,code + mapped tests + status evidence + no unresolved blocker
+MT-002,0,Add Python uv project and pinned interpreter baseline,MT-001,"NFR-019,NFR-020,NFR-024",AT-037–AT-039,Python workspace,code + mapped tests + status evidence + no unresolved blocker
+MT-003,0,Configure NuGet and Python lock workflows,MT-002,"NFR-020,NFR-026–NFR-028,NFR-033","AT-038,AT-041,AT-042,AT-056",lock workflow,code + mapped tests + status evidence + no unresolved blocker
+MT-004,0,Create WPF Generic Host shell and localization,MT-003,"NFR-002,NFR-017,NFR-018","AT-046,AT-047",desktop shell,code + mapped tests + status evidence + no unresolved blocker
+MT-005,0,Create Python worker bootstrap scaffold,MT-004,"FR-095–FR-099,NFR-019–NFR-021","AT-031,AT-036,AT-037",worker shell,code + mapped tests + status evidence + no unresolved blocker
+MT-006,0,Add dual-language CI quality skeleton,MT-005,"NFR-024,NFR-027,NFR-028","AT-039,AT-041,AT-043",CI baseline,code + mapped tests + status evidence + no unresolved blocker
+MT-010,1,Implement typed IDs and value objects,MT-006,"FR-001–FR-004,NFR-005",AT-001,domain primitives,code + mapped tests + status evidence + no unresolved blocker
+MT-011,1,Implement analysis and download state machines,MT-010,"FR-013,FR-060,FR-080,FR-081",AT-025,state machines,code + mapped tests + status evidence + no unresolved blocker
+MT-012,1,Implement immutable analysis snapshot and DownloadPlan hash,MT-011,"FR-050–FR-058,FR-060,FR-061",AT-015–AT-017,domain plans,code + mapped tests + status evidence + no unresolved blocker
+MT-013,1,Implement canonical JSON contracts and schema tests,MT-012,NFR-031,"AT-017,AT-031",contract library,code + mapped tests + status evidence + no unresolved blocker
+MT-014,1,Implement SQLite migrations and repositories,MT-013,"FR-080–FR-083,NFR-007,NFR-008",AT-044,persistence,code + mapped tests + status evidence + no unresolved blocker
+MT-020,2,Implement centralized URL/header/text redaction,MT-014,"FR-052,FR-084,FR-085,NFR-032","AT-027,AT-050",redaction,code + mapped tests + status evidence + no unresolved blocker
+MT-021,2,Implement DPAPI secret store and secret references,MT-020,"FR-052,FR-061,NFR-010","AT-045,AT-050",secret store,code + mapped tests + status evidence + no unresolved blocker
+MT-022,2,Implement ACL-restricted temp leases,MT-021,"FR-066,NFR-010,NFR-012",AT-045,secure temp,code + mapped tests + status evidence + no unresolved blocker
+MT-023,2,Implement safe output path and collision rules,MT-022,"FR-067,NFR-012",AT-040,path safety,code + mapped tests + status evidence + no unresolved blocker
+MT-024,2,Implement worker executable verification and process supervisor,MT-023,"FR-095–FR-099,NFR-013,NFR-014,NFR-022","AT-031,AT-034,AT-049",worker supervisor,code + mapped tests + status evidence + no unresolved blocker
+MT-025,2,Implement cancellation grace and process-tree recycle,MT-024,"FR-014,FR-096,NFR-023","AT-002,AT-035",cancellation,code + mapped tests + status evidence + no unresolved blocker
+MT-030,3,Implement framed stdio reader/writer in Python and C#,MT-025,"FR-095,NFR-021,NFR-031",AT-031–AT-033,IPC transport,code + mapped tests + status evidence + no unresolved blocker
+MT-031,3,Implement Pydantic and C# envelope validation,MT-030,"FR-095,NFR-021,NFR-031",AT-031–AT-033,message contracts,code + mapped tests + status evidence + no unresolved blocker
+MT-032,3,Implement worker handshake and capability inventory,MT-031,"FR-095,FR-097","AT-031,AT-032",capability handshake,code + mapped tests + status evidence + no unresolved blocker
+MT-033,3,"Implement operation registry, events and cancellation",MT-032,"FR-013,FR-014,FR-096,NFR-023","AT-002,AT-035",operation runtime,code + mapped tests + status evidence + no unresolved blocker
+MT-034,3,Implement offline worker self-test and package inventory,MT-033,"FR-097–FR-099,NFR-019,NFR-020",AT-036–AT-038,self-test,code + mapped tests + status evidence + no unresolved blocker
+MT-035,3,Implement structured stderr diagnostics and protocol stdout guard,MT-034,"FR-085,FR-086,NFR-032","AT-050,AT-053",worker diagnostics,code + mapped tests + status evidence + no unresolved blocker
+MT-040,4,Implement yt-dlp Python API adapter,MT-035,FR-020–FR-024,"AT-003,AT-004",yt-dlp analyzer,code + mapped tests + status evidence + no unresolved blocker
+MT-041,4,Map yt-dlp metadata formats subtitles and errors,MT-040,"FR-021,FR-023,FR-026","AT-003,AT-050",normalized yt-dlp mapping,code + mapped tests + status evidence + no unresolved blocker
+MT-042,4,Implement Streamlink Python API adapter,MT-041,"FR-025,FR-026",AT-005,Streamlink analyzer,code + mapped tests + status evidence + no unresolved blocker
+MT-043,4,Implement engine fallback and provenance,MT-042,"FR-024–FR-026,FR-051","AT-004,AT-005,AT-053",extractor chain,code + mapped tests + status evidence + no unresolved blocker
+MT-044,4,Disable yt-dlp external plugins and verify fallback runtime,MT-043,"FR-104,FR-108,NFR-030","AT-054,AT-065",no-plugin extractor runtime,code + mapped tests + status evidence + no unresolved blocker
+MT-050,5,Implement bounded HTTPX fetch client,MT-044,"FR-030–FR-033,NFR-023","AT-006,AT-007",controlled HTTP,code + mapped tests + status evidence + no unresolved blocker
+MT-051,5,Implement selectolax HTML and JSON-LD extraction,MT-050,FR-030–FR-032,AT-006,static parser,code + mapped tests + status evidence + no unresolved blocker
+MT-052,5,Implement bounded JSON and JMESPath rule evaluation,MT-051,"FR-031,FR-033,FR-034","AT-007,AT-028",JSON rule engine,code + mapped tests + status evidence + no unresolved blocker
+MT-053,5,Implement m3u8 HLS parser adapter,MT-052,"FR-053,FR-055","AT-008,AT-009",HLS analysis,code + mapped tests + status evidence + no unresolved blocker
+MT-054,5,Implement safe lxml/defusedxml DASH mapper,MT-053,"FR-054,FR-055","AT-010,AT-011",DASH analysis,code + mapped tests + status evidence + no unresolved blocker
+MT-055,5,Implement format compatibility and size estimation,MT-054,"FR-056,FR-057","AT-008,AT-010",format model,code + mapped tests + status evidence + no unresolved blocker
+MT-060,6,Implement browser profile manager,MT-055,"FR-015,FR-040,FR-047",AT-014,profile manager,code + mapped tests + status evidence + no unresolved blocker
+MT-061,6,Implement Playwright persistent Chromium lifecycle,MT-060,"FR-040,FR-041","AT-012,AT-014",browser lifecycle,code + mapped tests + status evidence + no unresolved blocker
+MT-062,6,Implement request response frame popup evidence,MT-061,"FR-042,FR-043",AT-012,network evidence,code + mapped tests + status evidence + no unresolved blocker
+MT-063,6,Implement media element and playback rescan observer,MT-062,"FR-042,FR-044",AT-012,media observer,code + mapped tests + status evidence + no unresolved blocker
+MT-064,6,Implement EME encrypted and license signal observer,MT-063,"FR-045,FR-046,FR-055",AT-013,protection observer,code + mapped tests + status evidence + no unresolved blocker
+MT-065,6,Implement browser cancellation and cleanup,MT-064,"FR-014,NFR-022,NFR-023","AT-002,AT-034",browser cleanup,code + mapped tests + status evidence + no unresolved blocker
+MT-070,7,Implement candidate fingerprints and deterministic merge,MT-065,"FR-050,FR-058","AT-015,AT-040",candidate fusion,code + mapped tests + status evidence + no unresolved blocker
+MT-071,7,Implement evidence scoring and explanation,MT-070,"FR-051,FR-057",AT-016,ranking,code + mapped tests + status evidence + no unresolved blocker
+MT-072,7,Implement protected-media host policy gate,MT-071,"FR-046,FR-055","AT-009,AT-011,AT-013",policy gate,code + mapped tests + status evidence + no unresolved blocker
+MT-073,7,Implement complete analysis orchestration and early exit,MT-072,FR-010–FR-014,AT-003–AT-016,analysis orchestrator,code + mapped tests + status evidence + no unresolved blocker
+MT-074,7,Persist immutable redacted analysis snapshot,MT-073,"FR-052,FR-085",AT-050,analysis persistence,code + mapped tests + status evidence + no unresolved blocker
+MT-080,8,Build URL input and analysis progress UI,MT-074,"FR-001–FR-005,FR-010–FR-014,NFR-002","AT-001,AT-046",analysis UI,code + mapped tests + status evidence + no unresolved blocker
+MT-081,8,Build browser guidance and session controls,MT-080,"FR-012,FR-041,FR-044,FR-047","AT-012,AT-014",browser UI,code + mapped tests + status evidence + no unresolved blocker
+MT-082,8,Build candidate evidence and provenance UI,MT-081,"FR-026,FR-050,FR-051,FR-058","AT-015,AT-016",candidate UI,code + mapped tests + status evidence + no unresolved blocker
+MT-083,8,Build format selection and protected state UI,MT-082,FR-053–FR-057,AT-008–AT-013,format UI,code + mapped tests + status evidence + no unresolved blocker
+MT-090,9,Implement DownloadPlan builder and engine decision,MT-083,FR-060–FR-063,AT-017,plan builder,code + mapped tests + status evidence + no unresolved blocker
+MT-091,9,Implement Python HTTPX direct downloader and resume,MT-090,"FR-062,FR-066,FR-069","AT-018,AT-019,AT-023",HTTP downloader,code + mapped tests + status evidence + no unresolved blocker
+MT-092,9,Implement yt-dlp download and progress adapter,MT-091,"FR-063,FR-071",AT-020,yt-dlp downloader,code + mapped tests + status evidence + no unresolved blocker
+MT-093,9,Implement Streamlink recording adapter,MT-092,"FR-063,FR-071",AT-021,Streamlink downloader,code + mapped tests + status evidence + no unresolved blocker
+MT-094,9,Implement FFmpeg mux/remux and FFprobe validation,MT-093,"FR-064,FR-065,FR-068",AT-022,media postprocess,code + mapped tests + status evidence + no unresolved blocker
+MT-095,9,Implement expired-resource reanalysis flow,MT-094,FR-070,AT-024,refresh retry,code + mapped tests + status evidence + no unresolved blocker
+MT-100,10,Implement persisted queue scheduler and concurrency,MT-095,"FR-080,NFR-023",AT-052,queue scheduler,code + mapped tests + status evidence + no unresolved blocker
+MT-101,10,Implement interrupted startup recovery,MT-100,"FR-081,NFR-008","AT-025,AT-044",recovery,code + mapped tests + status evidence + no unresolved blocker
+MT-102,10,Build queue and library pages,MT-101,"FR-082,FR-083",AT-026,queue/library UI,code + mapped tests + status evidence + no unresolved blocker
+MT-103,10,Implement diagnostic snapshot and ZIP redaction,MT-102,"FR-084–FR-086,NFR-032","AT-027,AT-050,AT-053",diagnostics,code + mapped tests + status evidence + no unresolved blocker
+MT-104,10,Implement retention cleanup,MT-103,NFR-011,AT-027,retention,code + mapped tests + status evidence + no unresolved blocker
+MT-110,11,Implement declarative site rule schema and loader,MT-104,"FR-090,FR-091,FR-094",AT-028,site rules,code + mapped tests + status evidence + no unresolved blocker
+MT-111,11,Implement compiled-in adapter registry and declarative rule boundary,MT-110,"FR-090,FR-092–FR-094",AT-028–AT-030,private adapter registry,code + mapped tests + status evidence + no unresolved blocker
+MT-112,11,Disable external plugin discovery and dynamic installation,MT-111,"FR-092,FR-094,FR-104,FR-108,NFR-030","AT-029,AT-051,AT-054,AT-065",locked no-plugin runtime,code + mapped tests + status evidence + no unresolved blocker
+MT-113,11,Build first-party adapter conformance test kit,MT-112,"FR-093,FR-098","AT-030,AT-036",adapter test kit,code + mapped tests + status evidence + no unresolved blocker
+MT-114,11,Build site-rule and adapter status UI,MT-113,"FR-086,FR-090–FR-093","AT-029,AT-053",adapter settings UI,code + mapped tests + status evidence + no unresolved blocker
+MT-120,12,Build local fixture server and synthetic media generator,MT-114,"NFR-015,NFR-016",AT-003–AT-024,fixtures,code + mapped tests + status evidence + no unresolved blocker
+MT-121,12,Add Python property tests and framing fuzz corpus,MT-120,"NFR-024,NFR-025","AT-033,AT-040",property tests,code + mapped tests + status evidence + no unresolved blocker
+MT-122,12,Add failure injection and worker crash tests,MT-121,"NFR-022,NFR-023","AT-034,AT-035",failure tests,code + mapped tests + status evidence + no unresolved blocker
+MT-123,12,"Add performance, backpressure and responsiveness tests",MT-122,"NFR-002,NFR-023","AT-046,AT-052",performance tests,code + mapped tests + status evidence + no unresolved blocker
+MT-124,12,Run accessibility localization and security audits,MT-123,"NFR-017,NFR-018,NFR-028,NFR-030","AT-041,AT-047,AT-051",quality audit,code + mapped tests + status evidence + no unresolved blocker
+MT-130,13,Build PyInstaller onedir worker,MT-124,"FR-099,NFR-019,NFR-029,NFR-033","AT-037,AT-055,AT-056",packaged worker,code + mapped tests + status evidence + no unresolved blocker
+MT-131,13,Provision and lock Chromium FFmpeg FFprobe and uv,MT-130,"FR-097,FR-101,FR-103,NFR-013,NFR-036","AT-049,AT-062,AT-064,AT-068,AT-069",runtime toolchain,code + mapped tests + status evidence + no unresolved blocker
+MT-132,13,Create portable package and installer,MT-131,"NFR-001,NFR-029","AT-048,AT-055",application package,code + mapped tests + status evidence + no unresolved blocker
+MT-133,13,Generate merged SBOM notices and audit report,MT-132,NFR-026–NFR-028,"AT-041,AT-042",compliance artifacts,code + mapped tests + status evidence + no unresolved blocker
+MT-134,13,Run clean VM release acceptance and tamper tests,MT-133,"NFR-013,NFR-019–NFR-030","AT-037,AT-048,AT-049",release evidence,code + mapped tests + status evidence + no unresolved blocker
+MT-135,14,Correct cross-language contracts and enum registry,MT-031,"FR-061,FR-063,FR-070,NFR-031","AT-017,AT-057,AT-058",canonical contracts,code + mapped tests + status evidence + no unresolved blocker
+MT-136,14,Harden IPC negotiation framing and message limits,MT-135,"FR-095,FR-096,NFR-021,NFR-023","AT-031–AT-035,AT-059,AT-060",hardened IPC,code + mapped tests + status evidence + no unresolved blocker
+MT-137,14,Implement recursive redaction and diagnostic canary gate,MT-136,"FR-084–FR-086,FR-106,NFR-032","AT-027,AT-050,AT-061",redaction gate,code + mapped tests + status evidence + no unresolved blocker
+MT-138,14,Implement central NetworkTargetPolicy across engines,MT-137,"FR-102,NFR-023,NFR-037",AT-063,SSRF policy,code + mapped tests + status evidence + no unresolved blocker
+MT-139,14,Harden browser profiles launch defaults and yt-dlp startup,MT-138,"FR-100,FR-101,FR-104,FR-108","AT-014,AT-054,AT-062,AT-065",secure browser and extractor startup,code + mapped tests + status evidence + no unresolved blocker
+MT-140,14,Validate manifests and constrain FFmpeg protocols,MT-139,"FR-103,FR-110","AT-009–AT-011,AT-064",safe manifest execution,code + mapped tests + status evidence + no unresolved blocker
+MT-141,14,Split host plan from worker execution and enforce leases,MT-140,"FR-105,FR-107,NFR-010,NFR-012","AT-045,AT-066",lease-only worker contract,code + mapped tests + status evidence + no unresolved blocker
+MT-142,14,Add Job Object tree containment and final Windows gates,MT-141,"FR-111,NFR-014,NFR-035,NFR-039","AT-002,AT-034,AT-035,AT-067",process containment evidence,code + mapped tests + status evidence + no unresolved blocker
+MT-143,14,Lock uv and dependencies and enforce clean deterministic bundle,MT-142,"NFR-020,NFR-026–NFR-028,NFR-033,NFR-034,NFR-036,NFR-038","AT-038,AT-041,AT-042,AT-056,AT-068–AT-070",frozen private-v1 release inputs,code + mapped tests + status evidence + no unresolved blocker
+MT-144,14,Run final private-v1 clean VM security acceptance,MT-143,"FR-109,NFR-039","AT-048,AT-067,AT-069,AT-070",final acceptance evidence,all mandatory Windows gates pass and no P0/P1 security blocker remains

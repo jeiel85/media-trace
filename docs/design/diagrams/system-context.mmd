@@ -1,0 +1,10 @@
+flowchart LR
+  U[Operator] --> APP[MediaTrace WPF Host]
+  APP --> DB[(SQLite)]
+  APP --> SEC[DPAPI / ACL Leases]
+  APP <-->|Framed stdio IPC| PY[Python Worker]
+  PY --> Y[yt-dlp]
+  PY --> S[Streamlink]
+  PY --> P[Playwright Chromium]
+  PY --> F[FFmpeg / FFprobe]
+  PY --> W[Websites / CDNs]

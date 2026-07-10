@@ -1,0 +1,519 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediatrace.local/schemas/analysis-result-v1.json",
+  "title": "AnalysisResultV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "analysisJobId",
+    "sourcePage",
+    "state",
+    "protectionStatus",
+    "stageRuns",
+    "candidates",
+    "toolVersions",
+    "configurationFingerprint",
+    "createdAtUtc"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": 1
+    },
+    "analysisJobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "retryOfAnalysisJobId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "sourcePage": {
+      "$ref": "#/$defs/sensitivePage"
+    },
+    "finalPage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/sensitivePage"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "enum": [
+        "Created",
+        "Validating",
+        "Probing",
+        "StaticInspecting",
+        "BrowserInspecting",
+        "Ranking",
+        "ManifestInspecting",
+        "Completed",
+        "Failed",
+        "Cancelled",
+        "ProtectedMediaDetected",
+        "Interrupted"
+      ]
+    },
+    "protectionStatus": {
+      "enum": [
+        "None",
+        "SuspectedEncrypted",
+        "HlsKeyDeclared",
+        "DashContentProtection",
+        "EmeApiObserved",
+        "EncryptedMediaEventObserved",
+        "LicenseRequestObserved",
+        "UnknownProtected"
+      ]
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "stageRuns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stageRun"
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/candidate"
+      }
+    },
+    "recommendedCandidateId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "toolVersions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "configurationFingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "createdAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completedAtUtc": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "app-error-v1.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "sensitivePage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "displayUrl"
+      ],
+      "properties": {
+        "displayUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "secretReferenceId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "publisher": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "durationMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "thumbnailDisplayUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8192
+        },
+        "isLive": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "stageRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analyzer",
+        "outcome",
+        "startedAtUtc",
+        "elapsedMs"
+      ],
+      "properties": {
+        "analyzer": {
+          "enum": [
+            "SiteAdapter",
+            "YtDlp",
+            "Streamlink",
+            "Static",
+            "Browser",
+            "Manifest"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "SucceededWithCandidates",
+            "SucceededNoCandidates",
+            "NotApplicable",
+            "RecoverableFailure",
+            "FatalFailure",
+            "ProtectedMedia",
+            "Cancelled"
+          ]
+        },
+        "startedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "elapsedMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errorCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z]+-[0-9]{3}$"
+        }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "sourceType",
+        "displayUrl",
+        "requiresSession",
+        "protectionStatus",
+        "score",
+        "evidence",
+        "formats",
+        "subtitles",
+        "observedAtUtc"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceType": {
+          "enum": [
+            "DirectFile",
+            "HlsMaster",
+            "HlsMedia",
+            "DashManifest",
+            "ApiPayload",
+            "BlobEvidence",
+            "Unknown"
+          ]
+        },
+        "displayUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "requestUrlSecretReferenceId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "contentType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "contentLength": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "requiresSession": {
+          "type": "boolean"
+        },
+        "protectionStatus": {
+          "enum": [
+            "None",
+            "SuspectedEncrypted",
+            "HlsKeyDeclared",
+            "DashContentProtection",
+            "EmeApiObserved",
+            "EncryptedMediaEventObserved",
+            "LicenseRequestObserved",
+            "UnknownProtected"
+          ]
+        },
+        "score": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "evidence": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "formats": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "$ref": "#/$defs/format"
+          }
+        },
+        "subtitles": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/subtitle"
+          }
+        },
+        "observedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "summary",
+        "weight",
+        "observedAtUtc"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "weight": {
+          "type": "integer",
+          "minimum": -1000,
+          "maximum": 1000
+        },
+        "safeDetail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "observedAtUtc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "format": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formatKey",
+        "trackKind"
+      ],
+      "properties": {
+        "formatKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "trackKind": {
+          "enum": [
+            "Muxed",
+            "Video",
+            "Audio"
+          ]
+        },
+        "container": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 50
+        },
+        "videoCodec": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "audioCodec": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "width": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "height": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "framesPerSecond": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "bitrate": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "estimatedSizeBytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "estimateBasis": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "isForced": {
+          "type": "boolean"
+        },
+        "extractorFormatId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300
+        }
+      }
+    },
+    "subtitle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "language",
+        "format"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "isAutomatic": {
+          "type": "boolean"
+        },
+        "isForced": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

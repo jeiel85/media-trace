@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediatrace.local/schemas/app-error-v1.json",
+  "title": "AppErrorV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "code",
+    "severity",
+    "userMessageKey",
+    "safeTechnicalMessage",
+    "isRetryable",
+    "recommendedAction",
+    "safeContext"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": 1
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z]+-[0-9]{3}$"
+    },
+    "severity": {
+      "enum": [
+        "Information",
+        "Warning",
+        "Error",
+        "Fatal"
+      ]
+    },
+    "userMessageKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "safeTechnicalMessage": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "isRetryable": {
+      "type": "boolean"
+    },
+    "recommendedAction": {
+      "enum": [
+        "None",
+        "Retry",
+        "Reanalyze",
+        "OpenBrowser",
+        "RepairToolchain",
+        "ChooseOutput",
+        "ReviewSettings",
+        "ExportDiagnostics",
+        "RestartApplication"
+      ]
+    },
+    "safeContext": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 2000
+      }
+    }
+  }
+}

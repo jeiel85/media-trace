@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "example-news",
+  "version": "1.0.0",
+  "priority": 100,
+  "hostPatterns": [
+    "video.example.test",
+    "*.video.example.test"
+  ],
+  "pageUrlPatterns": [
+    "^https://video\\.example\\.test/watch/"
+  ],
+  "iframeSelectors": [
+    "iframe[data-player]"
+  ],
+  "playButtonSelectors": [
+    "button[data-action='play']"
+  ],
+  "waitForSelectors": [
+    "video, iframe[data-player]"
+  ],
+  "mediaHostHints": [
+    "cdn.example.test"
+  ],
+  "negativeHostHints": [
+    "ads.example.test"
+  ],
+  "jsonKeyHints": [
+    "playbackUrl",
+    "manifestUrl"
+  ],
+  "scoreAdjustments": [
+    {
+      "matchType": "Host",
+      "pattern": "cdn.example.test",
+      "weight": 15
+    }
+  ],
+  "protectionMarkers": [
+    "[data-drm='true']"
+  ],
+  "enabled": true
+}

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediatrace.local/schemas/diagnostic-package-manifest-v1.json",
+  "title": "DiagnosticPackageManifestV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "packageId",
+    "createdAtUtc",
+    "appVersion",
+    "files",
+    "redaction"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": 1
+    },
+    "packageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "createdAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "appVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "analysisJobId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "downloadJobId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "sizeBytes",
+          "classification"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^[^\\\\:]+(?:/[^\\\\:]+)*$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "classification": {
+            "enum": [
+              "Public",
+              "PersonalRedacted"
+            ]
+          }
+        }
+      }
+    },
+    "redaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scannerVersion",
+        "canaryMatches",
+        "blockedSecretFields"
+      ],
+      "properties": {
+        "scannerVersion": {
+          "type": "string"
+        },
+        "canaryMatches": {
+          "const": 0
+        },
+        "blockedSecretFields": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

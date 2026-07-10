@@ -1,0 +1,23 @@
+stateDiagram-v2
+  [*] --> Queued
+  Queued --> Preparing
+  Preparing --> ResolvingFreshSource
+  ResolvingFreshSource --> Downloading
+  Downloading --> PostProcessing
+  PostProcessing --> Validating
+  Validating --> Completed
+  Downloading --> Paused: engine supports safe resume
+  Paused --> Queued
+  Preparing --> Failed
+  ResolvingFreshSource --> Failed
+  Downloading --> Failed
+  PostProcessing --> Failed
+  Validating --> Failed
+  Queued --> Cancelled
+  Preparing --> Cancelled
+  ResolvingFreshSource --> Cancelled
+  Downloading --> Cancelled
+  PostProcessing --> Cancelled
+  Validating --> Cancelled
+  Failed --> Queued: explicit new attempt
+  Interrupted --> Queued: explicit recovery

@@ -1,0 +1,10 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:System;assembly=mscorlib">
+  <s:String x:Key="AppTitle">미디어추적</s:String>
+  <s:String x:Key="Analyze">분석</s:String>
+  <s:String x:Key="Queue">대기열</s:String>
+  <s:String x:Key="Library">라이브러리</s:String>
+  <s:String x:Key="Settings">설정</s:String>
+  <s:String x:Key="Diagnostics">진단</s:String>
+</ResourceDictionary>

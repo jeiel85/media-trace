@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MediaTrace.Domain\MediaTrace.Domain.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.Application\MediaTrace.Application.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.Contracts\MediaTrace.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.Persistence\MediaTrace.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.Tooling\MediaTrace.Tooling.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.PythonBridge\MediaTrace.PythonBridge.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.Downloads\MediaTrace.Downloads.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.Security\MediaTrace.Security.csproj" />
+    <ProjectReference Include="..\..\src\MediaTrace.App\MediaTrace.App.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor User
+    participant UI as WPF UI
+    participant UC as Analyze Use Case
+    participant Y as yt-dlp Analyzer
+    participant S as Static Analyzer
+    participant B as Browser Analyzer
+    participant R as Ranker/Manifest
+    participant DB as SQLite
+
+    User->>UI: Paste URL and Analyze
+    UI->>UC: AnalyzePageCommand
+    UC->>Y: Probe
+    Y-->>UC: candidates or fallback
+    alt confidence insufficient or browser forced
+      UC->>S: Inspect HTML/JSON
+      S-->>UC: candidates
+    end
+    alt confidence insufficient or browser forced
+      UC->>B: Launch persistent context
+      B-->>User: Browser window
+      User->>B: Login/play manually
+      B-->>UC: network/media/protection evidence
+    end
+    UC->>R: Merge, score, parse manifests
+    R-->>UC: final result
+    UC->>DB: Persist immutable snapshot
+    UC-->>UI: AnalysisJobSnapshot

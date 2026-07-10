@@ -1,0 +1,10 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:System;assembly=mscorlib">
+  <s:String x:Key="AppTitle">MediaTrace</s:String>
+  <s:String x:Key="Analyze">Analyze</s:String>
+  <s:String x:Key="Queue">Queue</s:String>
+  <s:String x:Key="Library">Library</s:String>
+  <s:String x:Key="Settings">Settings</s:String>
+  <s:String x:Key="Diagnostics">Diagnostics</s:String>
+</ResourceDictionary>

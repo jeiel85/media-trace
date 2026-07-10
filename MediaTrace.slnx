@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MediaTrace.App/MediaTrace.App.csproj" />
+    <Project Path="src/MediaTrace.Application/MediaTrace.Application.csproj" />
+    <Project Path="src/MediaTrace.Contracts/MediaTrace.Contracts.csproj" />
+    <Project Path="src/MediaTrace.Domain/MediaTrace.Domain.csproj" />
+    <Project Path="src/MediaTrace.Downloads/MediaTrace.Downloads.csproj" />
+    <Project Path="src/MediaTrace.Persistence/MediaTrace.Persistence.csproj" />
+    <Project Path="src/MediaTrace.PythonBridge/MediaTrace.PythonBridge.csproj" />
+    <Project Path="src/MediaTrace.Security/MediaTrace.Security.csproj" />
+    <Project Path="src/MediaTrace.Tooling/MediaTrace.Tooling.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MediaTrace.App.UiTests/MediaTrace.App.UiTests.csproj" />
+    <Project Path="tests/MediaTrace.Application.Tests/MediaTrace.Application.Tests.csproj" />
+    <Project Path="tests/MediaTrace.Architecture.Tests/MediaTrace.Architecture.Tests.csproj" />
+    <Project Path="tests/MediaTrace.Contracts.Tests/MediaTrace.Contracts.Tests.csproj" />
+    <Project Path="tests/MediaTrace.Domain.Tests/MediaTrace.Domain.Tests.csproj" />
+    <Project Path="tests/MediaTrace.Downloads.Tests/MediaTrace.Downloads.Tests.csproj" />
+    <Project Path="tests/MediaTrace.FixtureServer/MediaTrace.FixtureServer.csproj" />
+    <Project Path="tests/MediaTrace.Persistence.Tests/MediaTrace.Persistence.Tests.csproj" />
+    <Project Path="tests/MediaTrace.PythonBridge.Tests/MediaTrace.PythonBridge.Tests.csproj" />
+    <Project Path="tests/MediaTrace.Security.Tests/MediaTrace.Security.Tests.csproj" />
+    <Project Path="tests/MediaTrace.Tooling.Tests/MediaTrace.Tooling.Tests.csproj" />
+  </Folder>
+</Solution>
