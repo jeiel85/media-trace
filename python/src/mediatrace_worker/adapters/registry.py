@@ -24,3 +24,26 @@ class AdapterRegistry:
         if len(ids) != len(set(ids)):
             raise ValueError("duplicate first-party adapter ID")
         return cls(ordered)
+
+    def get(self, adapter_id: str) -> FirstPartyAdapter | None:
+        lower = adapter_id.casefold()
+        for adapter in self.adapters:
+            if adapter.adapter_id.casefold() == lower:
+                return adapter
+        return None
+
+    def for_url(self, url: str) -> list[FirstPartyAdapter]:
+        matches: list[FirstPartyAdapter] = []
+        for adapter in self.adapters:
+            for pattern in adapter.host_patterns:
+                if pattern in url:
+                    matches.append(adapter)
+                    break
+        return matches
+
+
+def create_default_registry() -> AdapterRegistry:
+    from mediatrace_worker.adapters.streamlink import StreamlinkAdapter
+    from mediatrace_worker.adapters.ytdlp import YtDlpAdapter
+
+    return AdapterRegistry.create([YtDlpAdapter(), StreamlinkAdapter()])

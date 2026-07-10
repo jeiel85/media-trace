@@ -26,6 +26,7 @@ class AnalyzerEvidence(BaseModel):
 
 
 class Analyzer(Protocol):
-    id: str
+    @property
+    def id(self) -> str: ...
 
     def analyze(self, context: AnalyzerContext) -> AsyncIterator[AnalyzerEvidence]: ...
