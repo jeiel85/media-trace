@@ -75,6 +75,8 @@ async def test_server_initialize_health_self_test_and_shutdown(
     )
     by_id = _by_id(responses)
     assert by_id["init"]["result"]["selectedProtocol"] == "1.0"
+    assert by_id["init"]["result"]["schemaVersion"] == 2
+    assert "capabilities" in by_id["init"]["result"]
     assert by_id["health"]["result"]["status"] == "ready"
     assert by_id["self"]["result"]["ytDlpExternalPluginsDisabled"] is True
     assert by_id["stop"]["result"] == {"accepted": True}
@@ -151,3 +153,40 @@ async def test_server_rejects_incompatible_initialize_range() -> None:
     )
     responses = await _run_server([incompatible, _request("stop", "worker.shutdown")])
     assert _by_id(responses)["init"]["error"]["code"] == "RPC-409"
+
+
+@pytest.mark.asyncio
+async def test_server_mandatory_methods_are_recognized() -> None:
+    responses = await _run_server(
+        [
+            _initialize(),
+            _request("diag", "diagnostics.snapshot"),
+            _request("start", "analysis.start", params={"url": "https://example.com"}),
+            _request("bopen", "browser.open"),
+            _request("brescan", "browser.rescan"),
+            _request("bclose", "browser.close"),
+            _request("dl", "download.start"),
+            _request("stop", "worker.shutdown"),
+        ]
+    )
+    by_id = _by_id(responses)
+    assert by_id["diag"]["result"]["workerVersion"] is not None
+    for key in ("start", "bopen", "brescan", "bclose", "dl"):
+        assert by_id[key]["error"]["code"] == "RPC-501"
+
+
+@pytest.mark.asyncio
+async def test_server_diagnostics_snapshot_matches_handshake() -> None:
+    responses = await _run_server(
+        [
+            _initialize(),
+            _request("diag", "diagnostics.snapshot"),
+            _request("stop", "worker.shutdown"),
+        ]
+    )
+    by_id = _by_id(responses)
+    assert by_id["diag"]["result"]["capabilities"] == by_id["init"]["result"]["capabilities"]
+    assert (
+        by_id["diag"]["result"]["packageMetadataSha256"]
+        == by_id["init"]["result"]["packageMetadataSha256"]
+    )

@@ -1,17 +1,31 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
+using MediaTrace.Security;
 
 namespace MediaTrace.PythonBridge;
 
+[SupportedOSPlatform("windows")]
 public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
 {
     private readonly string _pythonProjectRoot;
+    private readonly ProcessTreeGuard _processTreeGuard;
     private Process? _process;
     private WorkerState _state = WorkerState.NotStarted;
+    private CancellationTokenSource? _monitorCts;
 
     public WorkerSupervisor(string pythonProjectRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pythonProjectRoot);
         _pythonProjectRoot = pythonProjectRoot;
+        _processTreeGuard = new ProcessTreeGuard("MediaTrace.Worker");
+    }
+
+    public WorkerSupervisor(string pythonProjectRoot, ProcessTreeGuard processTreeGuard)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pythonProjectRoot);
+        ArgumentNullException.ThrowIfNull(processTreeGuard);
+        _pythonProjectRoot = pythonProjectRoot;
+        _processTreeGuard = processTreeGuard;
     }
 
     public WorkerState State => _state;
@@ -68,9 +82,13 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
             _process = Process.Start(psi)
                 ?? throw new InvalidOperationException("Process.Start returned null");
 
+            _processTreeGuard.AssignProcess(_process.Handle);
+
             TransitionTo(WorkerState.Running);
 
-            _ = Task.Run(() => MonitorProcessAsync(_process), ct);
+            _monitorCts?.Dispose();
+            _monitorCts = new CancellationTokenSource();
+            _ = Task.Run(() => MonitorProcessAsync(_process, _monitorCts.Token), _monitorCts.Token);
 
             return new WorkerProcess
             {
@@ -98,6 +116,7 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
 
         try
         {
+            _monitorCts?.Cancel();
             _process.CloseMainWindow();
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -118,19 +137,30 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
         }
     }
 
+    public async Task CancelAsync(CancellationToken ct)
+    {
+        if (_state is not WorkerState.Running and not WorkerState.Starting)
+            return;
+
+        await ShutdownAsync(ct).ConfigureAwait(false);
+    }
+
     private void TransitionTo(WorkerState newState)
     {
         _state = newState;
     }
 
-    private async Task MonitorProcessAsync(Process process)
+    private async Task MonitorProcessAsync(Process process, CancellationToken ct)
     {
         try
         {
-            await process.WaitForExitAsync().ConfigureAwait(false);
+            await process.WaitForExitAsync(ct).ConfigureAwait(false);
 
             if (_state is WorkerState.Running)
                 TransitionTo(WorkerState.Faulted);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (ObjectDisposedException)
         {
@@ -139,6 +169,8 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
 
     public void Dispose()
     {
+        _monitorCts?.Dispose();
         _process?.Dispose();
+        _processTreeGuard.Dispose();
     }
 }

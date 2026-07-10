@@ -113,6 +113,17 @@ ENVELOPE_ADAPTER: TypeAdapter[Envelope] = TypeAdapter(Envelope)
 HOST_ENVELOPE_ADAPTER: TypeAdapter[HostEnvelope] = TypeAdapter(HostEnvelope)
 
 
+class WorkerHandshakeV2(StrictModel):
+    schemaVersion: Literal[2] = 2
+    selectedProtocol: str = Field(pattern=r"^1\.\d+$")
+    workerVersion: str = Field(min_length=1, max_length=100)
+    pythonVersion: str = Field(min_length=1, max_length=100)
+    packageMetadataSha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    capabilities: list[str] = Field(default_factory=list, max_length=100)
+    adapters: list[str] = Field(default_factory=list, max_length=100)
+    tools: list[Any] = Field(default_factory=list, max_length=20)
+
+
 def _version_tuple(value: str) -> tuple[int, int]:
     major, minor = value.split(".", 1)
     return int(major), int(minor)

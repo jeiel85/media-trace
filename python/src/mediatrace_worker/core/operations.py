@@ -17,6 +17,10 @@ class OperationRegistry:
     _tasks: dict[str, asyncio.Task[object]] = field(default_factory=_empty_task_registry)
     _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
+    @property
+    def active_count(self) -> int:
+        return len(self._tasks)
+
     async def start(
         self,
         operation_id: str,

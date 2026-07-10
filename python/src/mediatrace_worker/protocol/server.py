@@ -12,6 +12,7 @@ from mediatrace_worker.core.capabilities import detect_python_capabilities
 from mediatrace_worker.core.inventory import installed_versions, inventory_sha256
 from mediatrace_worker.core.operations import OperationRegistry
 from mediatrace_worker.core.self_test import run_offline_self_test
+from mediatrace_worker.protocol.diagnostics import write_stderr
 from mediatrace_worker.protocol.errors import WorkerRpcError
 from mediatrace_worker.protocol.framing import FrameReader, FrameWriter
 from mediatrace_worker.protocol.messages import (
@@ -19,6 +20,7 @@ from mediatrace_worker.protocol.messages import (
     CancelEnvelope,
     RequestEnvelope,
     ResponseEnvelope,
+    WorkerHandshakeV2,
     WorkerInitializeParams,
     negotiate_protocol,
     parse_host_envelope,
@@ -91,12 +93,19 @@ class ProtocolServer:
 
     async def _handle_request(self, request: RequestEnvelope) -> bool:
         if request.method == "worker.shutdown":
+            write_stderr("worker.shutdown", requestId=request.id)
             await self._send_result(request.id, {"accepted": True})
             return True
         handlers: dict[str, Handler] = {
             "worker.initialize": self._initialize,
             "worker.health": self._health,
             "worker.selfTest": self._self_test,
+            "diagnostics.snapshot": self._diagnostics_snapshot,
+            "analysis.start": self._not_implemented,
+            "browser.open": self._not_implemented,
+            "browser.rescan": self._not_implemented,
+            "browser.close": self._not_implemented,
+            "download.start": self._not_implemented,
         }
         handler = handlers.get(request.method)
         if handler is None:
@@ -128,16 +137,15 @@ class ProtocolServer:
         inventory = installed_versions()
         self._selected_protocol = selected
         self._initialized = True
-        return {
-            "schemaVersion": 2,
-            "selectedProtocol": selected,
-            "workerVersion": __version__,
-            "pythonVersion": platform.python_version(),
-            "packageMetadataSha256": inventory_sha256(inventory),
-            "capabilities": list(detect_python_capabilities()),
-            "adapters": [],
-            "tools": [],
-        }
+        handshake = WorkerHandshakeV2(
+            selectedProtocol=selected,
+            workerVersion=__version__,
+            pythonVersion=platform.python_version(),
+            packageMetadataSha256=inventory_sha256(inventory),
+            capabilities=list(detect_python_capabilities()),
+        )
+        write_stderr("worker.initialized", protocol=selected)
+        return handshake.model_dump(mode="json")
 
     async def _health(self, _: RequestEnvelope) -> dict[str, Any]:
         return {
@@ -148,6 +156,20 @@ class ProtocolServer:
 
     async def _self_test(self, _: RequestEnvelope) -> dict[str, Any]:
         return await run_offline_self_test()
+
+    async def _diagnostics_snapshot(self, _: RequestEnvelope) -> dict[str, Any]:
+        inventory = installed_versions()
+        return {
+            "workerVersion": __version__,
+            "pythonVersion": platform.python_version(),
+            "protocolVersion": self._selected_protocol or PROTOCOL_VERSION,
+            "capabilities": list(detect_python_capabilities()),
+            "packageMetadataSha256": inventory_sha256(inventory),
+            "activeOperations": self.operations.active_count,
+        }
+
+    async def _not_implemented(self, request: RequestEnvelope) -> dict[str, Any]:
+        raise WorkerRpcError("RPC-501", f"Method {request.method} is not implemented in this build")
 
     async def _send_result(self, request_id: str, result: dict[str, Any]) -> None:
         response = ResponseEnvelope(
