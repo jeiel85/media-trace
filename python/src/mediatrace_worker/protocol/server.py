@@ -1,23 +1,37 @@
 from __future__ import annotations
 
+import asyncio
 import platform
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
-from pydantic import ValidationError
+import httpx
+from pydantic import HttpUrl, ValidationError
 
 from mediatrace_worker import __version__
+from mediatrace_worker.adapters.chain import build_extractor_chain
+from mediatrace_worker.adapters.dash import DashAdapter
+from mediatrace_worker.adapters.hls import HlsAdapter
+from mediatrace_worker.adapters.registry import create_default_registry
+from mediatrace_worker.analyzers.contracts import AnalyzerContext
+from mediatrace_worker.analyzers.orchestrator import AnalysisOrchestrator
+from mediatrace_worker.analyzers.static_html import StaticHtmlAnalyzer
 from mediatrace_worker.core.capabilities import detect_python_capabilities
 from mediatrace_worker.core.inventory import installed_versions, inventory_sha256
+from mediatrace_worker.core.limits import WorkerLimits
 from mediatrace_worker.core.operations import OperationRegistry
 from mediatrace_worker.core.self_test import run_offline_self_test
+from mediatrace_worker.http.client_factory import create_http_client
 from mediatrace_worker.protocol.diagnostics import write_stderr
 from mediatrace_worker.protocol.errors import WorkerRpcError
 from mediatrace_worker.protocol.framing import FrameReader, FrameWriter
 from mediatrace_worker.protocol.messages import (
     PROTOCOL_VERSION,
+    AnalysisStartParams,
     CancelEnvelope,
+    EventEnvelope,
     RequestEnvelope,
     ResponseEnvelope,
     WorkerHandshakeV2,
@@ -25,8 +39,16 @@ from mediatrace_worker.protocol.messages import (
     negotiate_protocol,
     parse_host_envelope,
 )
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy
 
 Handler = Callable[[RequestEnvelope], Awaitable[dict[str, Any]]]
+
+_EVENT_NAME_BY_STATE: dict[str, str] = {
+    "Completed": "analysis.completed",
+    "ProtectedMediaDetected": "analysis.completed",
+    "Failed": "analysis.failed",
+    "Cancelled": "analysis.cancelled",
+}
 
 
 @dataclass(slots=True)
@@ -37,6 +59,7 @@ class ProtocolServer:
     _initialized: bool = False
     _selected_protocol: str | None = None
     _seen_request_ids: set[str] = field(default_factory=lambda: set[str]())
+    _http_client: httpx.AsyncClient | None = field(default=None, repr=False)
 
     async def run(self) -> None:
         try:
@@ -75,6 +98,8 @@ class ProtocolServer:
                         raise
         finally:
             await self.operations.cancel_all()
+            if self._http_client is not None:
+                await self._http_client.aclose()
 
     def _validate_session(self, envelope: RequestEnvelope | CancelEnvelope) -> None:
         if isinstance(envelope, RequestEnvelope) and envelope.method == "worker.initialize":
@@ -101,7 +126,7 @@ class ProtocolServer:
             "worker.health": self._health,
             "worker.selfTest": self._self_test,
             "diagnostics.snapshot": self._diagnostics_snapshot,
-            "analysis.start": self._not_implemented,
+            "analysis.start": self._analysis_start,
             "browser.open": self._not_implemented,
             "browser.rescan": self._not_implemented,
             "browser.close": self._not_implemented,
@@ -167,6 +192,93 @@ class ProtocolServer:
             "packageMetadataSha256": inventory_sha256(inventory),
             "activeOperations": self.operations.active_count,
         }
+
+    async def _analysis_start(self, request: RequestEnvelope) -> dict[str, Any]:
+        params = AnalysisStartParams.model_validate(request.params)
+        context = AnalyzerContext(
+            operationId=params.operationId,
+            pageUrl=HttpUrl(params.pageUrl),
+            forceBrowser=params.forceBrowser,
+            secretLeaseId=params.secretLeaseId,
+        )
+        try:
+            await self.operations.start(
+                params.operationId, lambda: self._run_analysis(params.operationId, context)
+            )
+        except ValueError as exc:
+            raise WorkerRpcError("RPC-409", str(exc)) from exc
+        return {"operationId": params.operationId, "accepted": True}
+
+    async def _run_analysis(self, operation_id: str, context: AnalyzerContext) -> None:
+        # Browser fallback is intentionally NOT wired into analysis.start: per GOAL 8's
+        # "browser guidance and session controls" (MT-081), launching a real Chromium
+        # session is a distinct, user-initiated step (browser.open/rescan/close), not a
+        # silent automatic fallback inside every analysis. orchestrator.run() already
+        # supports both modes via browser_analyzer_factory; this wiring simply doesn't
+        # supply one yet.
+        client = self._ensure_http_client()
+        host = (urlsplit(str(context.pageUrl)).hostname or "").casefold()
+        policy = NetworkTargetPolicy(approved_hosts=frozenset({host}))
+        limits = WorkerLimits()
+        orchestrator = self._build_orchestrator(client, policy, limits)
+
+        sequence = 0
+        try:
+            async for evidence in orchestrator.run(context):
+                if evidence.kind == "analysis.snapshot":
+                    state = evidence.fields.get("state")
+                    event_name = _EVENT_NAME_BY_STATE.get(
+                        state if isinstance(state, str) else "", "analysis.completed"
+                    )
+                    await self._send_event(operation_id, event_name, sequence, evidence.fields)
+                else:
+                    await self._send_event(
+                        operation_id,
+                        "analysis.evidence",
+                        sequence,
+                        evidence.model_dump(mode="json"),
+                    )
+                sequence += 1
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            write_stderr(
+                "analysis.run_failed", operationId=operation_id, exceptionType=type(exc).__name__
+            )
+
+    def _ensure_http_client(self) -> httpx.AsyncClient:
+        if self._http_client is None:
+            self._http_client = create_http_client(timeout_seconds=30)
+        return self._http_client
+
+    def _build_orchestrator(
+        self, client: httpx.AsyncClient, policy: NetworkTargetPolicy, limits: WorkerLimits
+    ) -> AnalysisOrchestrator:
+        registry = create_default_registry()
+        extractor_chain = build_extractor_chain(registry)
+        tool_versions = installed_versions()
+        return AnalysisOrchestrator(
+            extractor_chain=extractor_chain,
+            static_html_analyzer=StaticHtmlAnalyzer(client, policy, limits),
+            manifest_analyzers={
+                "hls": HlsAdapter(client, policy, limits),
+                "dash": DashAdapter(client, policy, limits),
+            },
+            tool_versions=tool_versions,
+            configuration_fingerprint=inventory_sha256(tool_versions),
+        )
+
+    async def _send_event(
+        self, operation_id: str, event: str, sequence: int, payload: dict[str, Any]
+    ) -> None:
+        envelope = EventEnvelope(
+            protocol=self._selected_protocol or PROTOCOL_VERSION,
+            event=event,
+            operationId=operation_id,
+            sequence=sequence,
+            payload=payload,
+        )
+        await self.writer.write(envelope.model_dump(mode="json"))
 
     async def _not_implemented(self, request: RequestEnvelope) -> dict[str, Any]:
         raise WorkerRpcError("RPC-501", f"Method {request.method} is not implemented in this build")
