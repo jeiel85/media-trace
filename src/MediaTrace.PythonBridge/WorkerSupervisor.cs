@@ -30,17 +30,37 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
 
     public WorkerState State => _state;
 
+    /// <summary>
+    /// The worker process's raw stdin pipe, for a framed IPC client to write requests
+    /// to. This is the process's actual base stream (bypassing StreamWriter's text
+    /// encoding), safe to use directly as long as nothing else writes to
+    /// <see cref="Process.StandardInput"/> concurrently.
+    /// </summary>
+    public Stream StandardInput =>
+        (_process ?? throw new InvalidOperationException("Worker process has not been started")).StandardInput.BaseStream;
+
+    /// <summary>
+    /// The worker process's raw stdout pipe, for a framed IPC client to read
+    /// responses/events from. Must be accessed before any code reads through
+    /// <see cref="Process.StandardOutput"/>'s own StreamReader (e.g. ReadLine()),
+    /// which buffers internally and would silently consume bytes this stream would
+    /// otherwise see.
+    /// </summary>
+    public Stream StandardOutput =>
+        (_process ?? throw new InvalidOperationException("Worker process has not been started")).StandardOutput.BaseStream;
+
     public static (string FileName, string? Arguments) LocateWorker(string pythonProjectRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pythonProjectRoot);
 
-        string distExe = Path.Combine(pythonProjectRoot, "dist", "mediatrace-worker", "MediaTrace.Worker.exe");
+        // MediaTrace.Worker.spec's COLLECT step names its onedir output "MediaTrace.Worker"
+        // (see python/MediaTrace.Worker.spec and scripts/build-python-worker.ps1's
+        // $workerDirectory), so PyInstaller writes to dist/MediaTrace.Worker/, not
+        // dist/mediatrace-worker/ - this previously checked the same wrong,
+        // lowercase-hyphenated path twice and would never find a real onedir build.
+        string distExe = Path.Combine(pythonProjectRoot, "dist", "MediaTrace.Worker", "MediaTrace.Worker.exe");
         if (File.Exists(distExe))
             return (distExe, null);
-
-        string onedirExe = Path.Combine(pythonProjectRoot, "dist", "mediatrace-worker", "MediaTrace.Worker.exe");
-        if (File.Exists(onedirExe))
-            return (onedirExe, null);
 
         string venvExe = Path.Combine(pythonProjectRoot, ".venv", "Scripts", "mediatrace-worker.exe");
         if (File.Exists(venvExe))
@@ -74,6 +94,7 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
                 Arguments = arguments ?? string.Empty,
                 UseShellExecute = false,
                 CreateNoWindow = true,
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 WorkingDirectory = _pythonProjectRoot,

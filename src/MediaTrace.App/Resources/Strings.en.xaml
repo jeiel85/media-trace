@@ -7,4 +7,12 @@
   <s:String x:Key="Library">Library</s:String>
   <s:String x:Key="Settings">Settings</s:String>
   <s:String x:Key="Diagnostics">Diagnostics</s:String>
+  <s:String x:Key="Cancel">Cancel</s:String>
+  <s:String x:Key="ProtectedMediaWarning">Protected media detected; some candidates may not be playable.</s:String>
+  <s:String x:Key="ColumnRecommended">Best</s:String>
+  <s:String x:Key="ColumnSource">Source</s:String>
+  <s:String x:Key="ColumnUrl">URL</s:String>
+  <s:String x:Key="ColumnScore">Score</s:String>
+  <s:String x:Key="ColumnProtection">Protection</s:String>
+  <s:String x:Key="ColumnFormat">Format</s:String>
 </ResourceDictionary>

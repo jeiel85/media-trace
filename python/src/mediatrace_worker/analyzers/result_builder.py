@@ -186,6 +186,34 @@ def _page_metadata(all_members: list[MediaCandidate]) -> dict[str, Any]:
     }
 
 
+def build_failure_error(stage_runs: list[StageRun]) -> dict[str, Any]:
+    """Builds a minimal AppErrorV1-shaped dict summarizing why an analysis failed.
+
+    v1 placeholder: the worker does not yet have a dedicated error-code taxonomy
+    (a full catalog is out of scope for this goal), so this always reports the
+    generic ``WRK-500`` code and puts the specific per-stage failure reasons in
+    ``safeContext`` for diagnostics rather than in ``code`` itself.
+    """
+    context: dict[str, str] = {}
+    for index, run in enumerate(stage_runs):
+        if run.outcome in ("FatalFailure", "RecoverableFailure"):
+            context[f"stage.{index}.{run.analyzer}"] = run.error_code or run.outcome
+    if not context:
+        context["reason"] = "no analyzer stage produced a usable candidate"
+    return {
+        "contractVersion": CONTRACT_VERSION,
+        "code": "WRK-500",
+        "severity": "Error",
+        "userMessageKey": "error.analysis.failed",
+        "safeTechnicalMessage": (
+            "Analysis failed: no analyzer stage produced a usable, unprotected candidate."
+        ),
+        "isRetryable": True,
+        "recommendedAction": "Retry",
+        "safeContext": context,
+    }
+
+
 def build_analysis_result(
     *,
     analysis_job_id: str,

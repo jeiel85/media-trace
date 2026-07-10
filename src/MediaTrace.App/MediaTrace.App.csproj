@@ -10,6 +10,7 @@
     <ProjectReference Include="..\MediaTrace.Security\MediaTrace.Security.csproj" />
     <ProjectReference Include="..\MediaTrace.Tooling\MediaTrace.Tooling.csproj" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,11 +1,13 @@
 ﻿using System.Windows;
+using MediaTrace.App.ViewModels;
 
 namespace MediaTrace.App;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    public MainWindow(AnalyzeViewModel analyzeViewModel)
     {
         InitializeComponent();
+        DataContext = analyzeViewModel;
     }
 }

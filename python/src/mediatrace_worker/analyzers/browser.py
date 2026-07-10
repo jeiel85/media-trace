@@ -28,6 +28,12 @@ class BrowserAnalyzer:
     _monitor: NetworkMonitor = field(default_factory=NetworkMonitor, repr=False)
     _detector: MediaDetector = field(default_factory=MediaDetector, repr=False)
     _page: Any = field(default=None, repr=False)
+    # Guards MediaDetector access: rescan() can be called concurrently (via
+    # browser.rescan) while _wait_for_media()'s poll loop is also mid-flight. Both
+    # read-then-clear the page's delta event buffer across an await boundary
+    # (page.evaluate round-trips), so without this lock two interleaved callers can
+    # each observe and report the same events, duplicating evidence.
+    _detector_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     async def analyze(self, context: AnalyzerContext) -> AsyncIterator[AnalyzerEvidence]:
         yield AnalyzerEvidence(engine=self.id, kind="progress", fields={"phase": "launching"})
@@ -85,9 +91,10 @@ class BrowserAnalyzer:
         """
         if self._page is None:
             raise RuntimeError("rescan() requires an active analyze() session")
-        network = self._monitor.evidence()
-        self._monitor.clear()
-        media = await self._detector.collect()
+        async with self._detector_lock:
+            network = self._monitor.evidence()
+            self._monitor.clear()
+            media = await self._detector.collect()
         return [*network, *media]
 
     async def _wait_for_media(self) -> list[AnalyzerEvidence]:
@@ -100,9 +107,10 @@ class BrowserAnalyzer:
             await asyncio.sleep(_POLL_INTERVAL_MS / 1000)
             elapsed_ms += _POLL_INTERVAL_MS
 
-            delta_events = await self._detector.collect_events()
-            network_evidence = self._monitor.evidence()
-            self._monitor.clear()
+            async with self._detector_lock:
+                delta_events = await self._detector.collect_events()
+                network_evidence = self._monitor.evidence()
+                self._monitor.clear()
             accumulated.extend(network_evidence)
             accumulated.extend(delta_events)
 
@@ -112,7 +120,8 @@ class BrowserAnalyzer:
             elif elapsed_ms - quiet_start_ms >= self.quiet_window_ms:
                 break
 
-        accumulated.extend(self._monitor.evidence())
-        self._monitor.clear()
-        accumulated.extend(await self._detector.snapshot_elements())
+        async with self._detector_lock:
+            accumulated.extend(self._monitor.evidence())
+            self._monitor.clear()
+            accumulated.extend(await self._detector.snapshot_elements())
         return accumulated

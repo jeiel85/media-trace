@@ -157,12 +157,13 @@ async def test_server_rejects_incompatible_initialize_range() -> None:
 
 @pytest.mark.asyncio
 async def test_server_mandatory_methods_are_recognized() -> None:
-    # analysis.start is implemented as of GOAL 7 (analyzers/orchestrator.py); it is
-    # exercised with well-formed params and a fake orchestrator in
-    # tests/test_server_analysis.py. Sending malformed params here (missing the
-    # required operationId/pageUrl) still proves the method is *recognized* and
-    # routed to real validation (RPC-400), not the blanket "unimplemented" RPC-501
-    # every other still-stubbed method returns.
+    # analysis.start (GOAL 7, analyzers/orchestrator.py) and browser.open/rescan/close
+    # (GOAL 8, analyzers/browser.py) are all implemented now; each is exercised with
+    # well-formed params and a fake orchestrator/analyzer in test_server_analysis.py
+    # and test_server_browser.py respectively. Sending malformed/empty params here
+    # (missing required fields) still proves each method is *recognized* and routed to
+    # real validation (RPC-400), not the blanket "unimplemented" RPC-501 that
+    # download.start (still unimplemented) returns.
     responses = await _run_server(
         [
             _initialize(),
@@ -177,9 +178,9 @@ async def test_server_mandatory_methods_are_recognized() -> None:
     )
     by_id = _by_id(responses)
     assert by_id["diag"]["result"]["workerVersion"] is not None
-    assert by_id["start"]["error"]["code"] == "RPC-400"
-    for key in ("bopen", "brescan", "bclose", "dl"):
-        assert by_id[key]["error"]["code"] == "RPC-501"
+    for key in ("start", "bopen", "brescan", "bclose"):
+        assert by_id[key]["error"]["code"] == "RPC-400"
+    assert by_id["dl"]["error"]["code"] == "RPC-501"
 
 
 @pytest.mark.asyncio

@@ -14,6 +14,7 @@ from mediatrace_worker.analyzers.result_builder import (
     StageRun,
     analyzer_enum_for,
     build_analysis_result,
+    build_failure_error,
 )
 from mediatrace_worker.analyzers.scoring import ScoredCandidate, score_candidate_group
 
@@ -123,6 +124,7 @@ class AnalysisOrchestrator:
                 configuration_fingerprint=self.configuration_fingerprint,
                 created_at_utc=created_at,
                 completed_at_utc=datetime.now(UTC),
+                error=build_failure_error(stage_runs) if state == "Failed" else None,
             )
             yield AnalyzerEvidence(engine="orchestrator", kind="analysis.snapshot", fields=snapshot)
 

@@ -62,6 +62,17 @@ class AnalysisStartParams(StrictModel):
     secretLeaseId: str | None = Field(default=None, pattern=_IDENTIFIER_PATTERN)
 
 
+class BrowserOpenParams(StrictModel):
+    operationId: str = Field(pattern=_IDENTIFIER_PATTERN)
+    pageUrl: str = Field(min_length=1, max_length=8192)
+    headed: bool = False
+    profileId: str | None = Field(default=None, pattern=_IDENTIFIER_PATTERN)
+
+
+class BrowserOperationParams(StrictModel):
+    operationId: str = Field(pattern=_IDENTIFIER_PATTERN)
+
+
 class RequestEnvelope(StrictModel):
     protocol: str = Field(pattern=r"^1\.\d+$")
     kind: Literal["request"]

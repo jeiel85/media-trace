@@ -4,10 +4,12 @@ import asyncio
 import platform
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+import platformdirs
 from pydantic import HttpUrl, ValidationError
 
 from mediatrace_worker import __version__
@@ -15,9 +17,11 @@ from mediatrace_worker.adapters.chain import build_extractor_chain
 from mediatrace_worker.adapters.dash import DashAdapter
 from mediatrace_worker.adapters.hls import HlsAdapter
 from mediatrace_worker.adapters.registry import create_default_registry
+from mediatrace_worker.analyzers.browser import BrowserAnalyzer
 from mediatrace_worker.analyzers.contracts import AnalyzerContext
 from mediatrace_worker.analyzers.orchestrator import AnalysisOrchestrator
 from mediatrace_worker.analyzers.static_html import StaticHtmlAnalyzer
+from mediatrace_worker.browser.profile_manager import ProfileManager
 from mediatrace_worker.core.capabilities import detect_python_capabilities
 from mediatrace_worker.core.inventory import installed_versions, inventory_sha256
 from mediatrace_worker.core.limits import WorkerLimits
@@ -30,6 +34,8 @@ from mediatrace_worker.protocol.framing import FrameReader, FrameWriter
 from mediatrace_worker.protocol.messages import (
     PROTOCOL_VERSION,
     AnalysisStartParams,
+    BrowserOpenParams,
+    BrowserOperationParams,
     CancelEnvelope,
     EventEnvelope,
     RequestEnvelope,
@@ -60,6 +66,10 @@ class ProtocolServer:
     _selected_protocol: str | None = None
     _seen_request_ids: set[str] = field(default_factory=lambda: set[str]())
     _http_client: httpx.AsyncClient | None = field(default=None, repr=False)
+    _browser_sessions: dict[str, BrowserAnalyzer] = field(
+        default_factory=lambda: dict[str, BrowserAnalyzer](), repr=False
+    )
+    _profile_manager: ProfileManager | None = field(default=None, repr=False)
 
     async def run(self) -> None:
         try:
@@ -127,9 +137,9 @@ class ProtocolServer:
             "worker.selfTest": self._self_test,
             "diagnostics.snapshot": self._diagnostics_snapshot,
             "analysis.start": self._analysis_start,
-            "browser.open": self._not_implemented,
-            "browser.rescan": self._not_implemented,
-            "browser.close": self._not_implemented,
+            "browser.open": self._browser_open,
+            "browser.rescan": self._browser_rescan,
+            "browser.close": self._browser_close,
             "download.start": self._not_implemented,
         }
         handler = handlers.get(request.method)
@@ -210,12 +220,11 @@ class ProtocolServer:
         return {"operationId": params.operationId, "accepted": True}
 
     async def _run_analysis(self, operation_id: str, context: AnalyzerContext) -> None:
-        # Browser fallback is intentionally NOT wired into analysis.start: per GOAL 8's
-        # "browser guidance and session controls" (MT-081), launching a real Chromium
-        # session is a distinct, user-initiated step (browser.open/rescan/close), not a
-        # silent automatic fallback inside every analysis. orchestrator.run() already
-        # supports both modes via browser_analyzer_factory; this wiring simply doesn't
-        # supply one yet.
+        # Browser fallback is intentionally NOT wired into analysis.start: launching a
+        # real Chromium session is a distinct, user-initiated step (browser.open/
+        # rescan/close below), not a silent automatic fallback inside every analysis.
+        # orchestrator.run() already supports both modes via browser_analyzer_factory;
+        # this wiring simply doesn't supply one.
         client = self._ensure_http_client()
         host = (urlsplit(str(context.pageUrl)).hostname or "").casefold()
         policy = NetworkTargetPolicy(approved_hosts=frozenset({host}))
@@ -267,6 +276,71 @@ class ProtocolServer:
             tool_versions=tool_versions,
             configuration_fingerprint=inventory_sha256(tool_versions),
         )
+
+    async def _browser_open(self, request: RequestEnvelope) -> dict[str, Any]:
+        params = BrowserOpenParams.model_validate(request.params)
+        if params.operationId in self._browser_sessions:
+            raise WorkerRpcError("RPC-409", "a browser session already exists for this operation")
+
+        analyzer = BrowserAnalyzer(headed=params.headed)
+        if params.profileId is not None:
+            analyzer.profile_manager = self._ensure_profile_manager()
+            analyzer.profile_id = params.profileId
+        context = AnalyzerContext(operationId=params.operationId, pageUrl=HttpUrl(params.pageUrl))
+
+        self._browser_sessions[params.operationId] = analyzer
+        try:
+            await self.operations.start(
+                params.operationId,
+                lambda: self._run_browser(params.operationId, analyzer, context),
+            )
+        except ValueError as exc:
+            del self._browser_sessions[params.operationId]
+            raise WorkerRpcError("RPC-409", str(exc)) from exc
+        return {"operationId": params.operationId, "accepted": True}
+
+    async def _run_browser(
+        self, operation_id: str, analyzer: BrowserAnalyzer, context: AnalyzerContext
+    ) -> None:
+        sequence = 0
+        try:
+            async for evidence in analyzer.analyze(context):
+                await self._send_event(
+                    operation_id, "browser.evidence", sequence, evidence.model_dump(mode="json")
+                )
+                sequence += 1
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            write_stderr(
+                "browser.run_failed", operationId=operation_id, exceptionType=type(exc).__name__
+            )
+        finally:
+            self._browser_sessions.pop(operation_id, None)
+
+    async def _browser_rescan(self, request: RequestEnvelope) -> dict[str, Any]:
+        params = BrowserOperationParams.model_validate(request.params)
+        analyzer = self._browser_sessions.get(params.operationId)
+        if analyzer is None:
+            raise WorkerRpcError("RPC-404", "no active browser session for this operation")
+        try:
+            evidence = await analyzer.rescan()
+        except RuntimeError as exc:
+            raise WorkerRpcError("RPC-409", str(exc)) from exc
+        return {"evidence": [item.model_dump(mode="json") for item in evidence]}
+
+    async def _browser_close(self, request: RequestEnvelope) -> dict[str, Any]:
+        params = BrowserOperationParams.model_validate(request.params)
+        if params.operationId not in self._browser_sessions:
+            raise WorkerRpcError("RPC-404", "no active browser session for this operation")
+        cancelled = await self.operations.cancel(params.operationId)
+        return {"accepted": cancelled}
+
+    def _ensure_profile_manager(self) -> ProfileManager:
+        if self._profile_manager is None:
+            root = Path(platformdirs.user_data_dir("MediaTrace", "MediaTrace")) / "browser-profiles"
+            self._profile_manager = ProfileManager(profiles_root=root)
+        return self._profile_manager
 
     async def _send_event(
         self, operation_id: str, event: str, sequence: int, payload: dict[str, Any]

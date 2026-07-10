@@ -7,4 +7,12 @@
   <s:String x:Key="Library">라이브러리</s:String>
   <s:String x:Key="Settings">설정</s:String>
   <s:String x:Key="Diagnostics">진단</s:String>
+  <s:String x:Key="Cancel">취소</s:String>
+  <s:String x:Key="ProtectedMediaWarning">보호된 미디어가 감지되었습니다. 일부 후보는 재생할 수 없을 수 있습니다.</s:String>
+  <s:String x:Key="ColumnRecommended">추천</s:String>
+  <s:String x:Key="ColumnSource">소스</s:String>
+  <s:String x:Key="ColumnUrl">URL</s:String>
+  <s:String x:Key="ColumnScore">점수</s:String>
+  <s:String x:Key="ColumnProtection">보호 상태</s:String>
+  <s:String x:Key="ColumnFormat">형식</s:String>
 </ResourceDictionary>

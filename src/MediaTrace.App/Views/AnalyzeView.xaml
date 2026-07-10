@@ -1,0 +1,46 @@
+<UserControl x:Class="MediaTrace.App.Views.AnalyzeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0">
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="80"
+                    Content="{DynamicResource Cancel}"
+                    Command="{Binding CancelAnalysisCommand}" />
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="80"
+                    Content="{DynamicResource Analyze}"
+                    Command="{Binding StartAnalysisCommand}" />
+            <TextBox VerticalContentAlignment="Center"
+                     Text="{Binding PageUrl, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,8,0,0">
+            <TextBlock Text="{Binding StatusMessage}" />
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="Red" TextWrapping="Wrap" />
+            <TextBlock Text="{DynamicResource ProtectedMediaWarning}"
+                       Foreground="DarkOrange"
+                       Visibility="{Binding HasProtectedCandidates, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </StackPanel>
+
+        <ListView Grid.Row="2" Margin="0,8,0,0" ItemsSource="{Binding Candidates}">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="{DynamicResource ColumnRecommended}" DisplayMemberBinding="{Binding IsRecommended}" />
+                    <GridViewColumn Header="{DynamicResource ColumnSource}" DisplayMemberBinding="{Binding SourceType}" />
+                    <GridViewColumn Header="{DynamicResource ColumnUrl}" Width="320" DisplayMemberBinding="{Binding DisplayUrl}" />
+                    <GridViewColumn Header="{DynamicResource ColumnScore}" DisplayMemberBinding="{Binding Score}" />
+                    <GridViewColumn Header="{DynamicResource ColumnProtection}" DisplayMemberBinding="{Binding ProtectionSummary}" />
+                    <GridViewColumn Header="{DynamicResource ColumnFormat}" Width="260" DisplayMemberBinding="{Binding FormatSummary}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </Grid>
+</UserControl>
