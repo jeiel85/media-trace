@@ -148,12 +148,6 @@
         "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
       },
       "mediatrace.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "MediaTrace.Domain": "[1.0.0, )"
-        }
-      },
-      "mediatrace.domain": {
         "type": "Project"
       }
     }

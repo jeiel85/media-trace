@@ -3,10 +3,7 @@
   "dependencies": {
     "net10.0": {
       "mediatrace.contracts": {
-        "type": "Project",
-        "dependencies": {
-          "MediaTrace.Domain": "[1.0.0, )"
-        }
+        "type": "Project"
       },
       "mediatrace.domain": {
         "type": "Project"
