@@ -1,0 +1,21 @@
+{
+  "$schema": "./worker-execution-v1.schema.json",
+  "schemaVersion": 1,
+  "operationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "planId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "engine": "YtDlp",
+  "jobDirectoryLease": {
+    "leaseId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    "purpose": "job-output",
+    "expiresAtUtc": "2026-07-10T01:00:00Z",
+    "accessMode": "WriteJobDirectory",
+    "expectedContentType": "application/vnd.mediatrace.directory-lease"
+  },
+  "temporaryRelativeFileName": "output.part",
+  "secretLeases": [],
+  "limits": {
+    "timeoutSeconds": 3600,
+    "stdoutBytes": 8388608,
+    "stderrBytes": 8388608
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "product": "MediaTrace",
+  "designRevision": "4.0",
+  "baselineDate": "2026-07-10",
+  "architecture": "Private Windows WPF host plus supervised Python worker",
+  "pythonBaseline": "3.13.14",
+  "securityProfile": "private-v1-hardened",
+  "status": "implementation-ready after mandatory Windows build and clean-VM gates"
+}

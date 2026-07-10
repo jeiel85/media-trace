@@ -1,0 +1,105 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mediatrace-worker"
+version = "0.1.0"
+description = "Supervised private-v1 media analysis worker for MediaTrace"
+requires-python = ">=3.13,<3.14"
+license = { text = "Proprietary application code; see third-party notices for dependencies" }
+dependencies = [
+  "yt-dlp==2026.6.9",
+  "streamlink==8.4.0",
+  "playwright==1.61.0",
+  "m3u8==6.0.0",
+  "pydantic>=2.12,<3",
+  "pydantic-settings==2.14.2",
+  "httpx[http2,brotli,zstd]>=0.28.1,<1",
+  "truststore>=0.10.4,<1",
+  "selectolax==0.4.10",
+  "lxml==6.1.1",
+  "defusedxml>=0.7.1,<1",
+  "isodate>=0.7.2,<1",
+  "jmespath>=1.0.1,<2",
+  "rapidfuzz>=3,<4",
+  "tenacity>=9,<10",
+  "structlog>=25,<27",
+  "platformdirs>=4,<5",
+  "psutil>=6,<8",
+  "orjson>=3.10,<4",
+  "ijson>=3.3,<4",
+  "aiofiles>=24,<26",
+]
+
+
+[dependency-groups]
+test = [
+  "pytest>=8,<10",
+  "pytest-asyncio>=0.25,<2",
+  "pytest-cov>=6,<8",
+  "pytest-timeout>=2.3,<3",
+  "hypothesis>=6,<7",
+  "hypothesis-jsonschema>=0.23,<1",
+  "respx>=0.22,<1",
+  "pytest-subprocess>=1.5,<2",
+]
+quality = [
+  "ruff>=0.12,<1",
+  "pyright>=1.1.400,<2",
+  "jsonschema>=4.25,<5",
+  "referencing>=0.36,<1",
+]
+packaging = [
+  "pyinstaller==6.21.0",
+  "pyinstaller-hooks-contrib>=2026.6,<2027",
+]
+compliance = [
+  "pip-audit>=2.9,<3",
+  "cyclonedx-bom>=5,<8",
+  "pip-licenses>=5,<6",
+  "reuse>=5,<6",
+]
+
+[project.scripts]
+mediatrace-worker = "mediatrace_worker.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mediatrace_worker"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --timeout=30"
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+  "packaged: requires a built PyInstaller worker",
+  "browser: requires the locked Playwright Chromium revision",
+  "external_site: manually triggered compatibility test",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["mediatrace_worker"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+fail_under = 80
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["ASYNC240"]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+include = ["src", "tests"]
+reportMissingTypeStubs = "warning"

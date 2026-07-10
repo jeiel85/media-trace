@@ -1,0 +1,12 @@
+{
+  "protocol": "1.0",
+  "kind": "request",
+  "id": "req-01",
+  "method": "worker.initialize",
+  "params": {
+    "supportedProtocolMin": "1.0",
+    "supportedProtocolMax": "1.0",
+    "hostVersion": "0.1.0",
+    "locale": "ko-KR"
+  }
+}

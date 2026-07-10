@@ -1,0 +1,48 @@
+# Build outputs
+**/bin/
+**/obj/
+artifacts/
+TestResults/
+coverage/
+
+# IDE and user state
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Package/runtime caches
+.packages/
+tools/
+runtime/
+playwright/.local-browsers/
+
+# MediaTrace local state and secrets
+*.db
+*.db-shm
+*.db-wal
+logs/
+diagnostics/
+temp/
+profiles/
+config/toolchain-lock.json
+
+# Generated test media
+fixtures/generated/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Python worker
+python/.venv/
+python/.pytest_cache/
+python/.ruff_cache/
+python/.coverage
+python/htmlcov/
+python/build/
+python/dist/
+__pycache__/
+*.pyc

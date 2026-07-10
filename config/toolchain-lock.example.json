@@ -1,0 +1,108 @@
+{
+  "$schema": "../contracts/toolchain-lock.schema.json",
+  "schemaVersion": 2,
+  "mode": "template",
+  "generatedAtUtc": "2026-07-10T00:00:00Z",
+  "tools": [
+    {
+      "id": "python-worker",
+      "kind": "managed-worker",
+      "required": true,
+      "version": "0.1.0",
+      "executableRelativePath": "worker/MediaTrace.Worker.exe",
+      "source": {
+        "distribution": "application-bundle",
+        "url": null
+      },
+      "integrity": {
+        "algorithm": "SHA-256",
+        "scope": "directory-manifest",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "license": {
+        "spdxExpression": "LicenseRef-MediaTrace-Private",
+        "noticePath": "licenses/MediaTrace.Worker.txt"
+      }
+    },
+    {
+      "id": "ffmpeg",
+      "kind": "native-tool",
+      "required": true,
+      "version": "REPLACE",
+      "executableRelativePath": "tools/ffmpeg/bin/ffmpeg.exe",
+      "source": {
+        "distribution": "verified-download",
+        "url": "https://example.invalid/replace-with-approved-ffmpeg-build"
+      },
+      "integrity": {
+        "algorithm": "SHA-256",
+        "scope": "file",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "license": {
+        "spdxExpression": "NOASSERTION",
+        "noticePath": "licenses/ffmpeg.txt"
+      }
+    },
+    {
+      "id": "ffprobe",
+      "kind": "native-tool",
+      "required": true,
+      "version": "REPLACE",
+      "executableRelativePath": "tools/ffmpeg/bin/ffprobe.exe",
+      "source": {
+        "distribution": "verified-download",
+        "url": "https://example.invalid/replace-with-approved-ffmpeg-build"
+      },
+      "integrity": {
+        "algorithm": "SHA-256",
+        "scope": "file",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "license": {
+        "spdxExpression": "NOASSERTION",
+        "noticePath": "licenses/ffmpeg.txt"
+      }
+    },
+    {
+      "id": "chromium",
+      "kind": "browser",
+      "required": true,
+      "version": "REPLACE_PLAYWRIGHT_REVISION",
+      "executableRelativePath": "browsers/chromium/chrome-win/chrome.exe",
+      "source": {
+        "distribution": "playwright-managed",
+        "url": "https://playwright.azureedge.net/"
+      },
+      "integrity": {
+        "algorithm": "SHA-256",
+        "scope": "directory-manifest",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "license": {
+        "spdxExpression": "BSD-3-Clause AND LicenseRef-Chromium-ThirdParty",
+        "noticePath": "licenses/chromium.txt"
+      }
+    },
+    {
+      "id": "uv",
+      "kind": "build-tool",
+      "required": true,
+      "version": "0.10.0",
+      "executableRelativePath": "tools/uv/uv.exe",
+      "source": {
+        "distribution": "verified-download",
+        "url": "https://github.com/astral-sh/uv/releases/tag/0.10.0"
+      },
+      "integrity": {
+        "algorithm": "SHA-256",
+        "scope": "file",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "license": {
+        "spdxExpression": "Apache-2.0 OR MIT",
+        "noticePath": "licenses/uv.txt"
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "contractVersion": 1,
+  "code": "YTDLP-003",
+  "severity": "Warning",
+  "userMessageKey": "Errors.YtDlpExtractorFailed",
+  "safeTechnicalMessage": "Extractor did not return a supported result.",
+  "isRetryable": true,
+  "recommendedAction": "OpenBrowser",
+  "safeContext": {
+    "extractor": "generic"
+  }
+}

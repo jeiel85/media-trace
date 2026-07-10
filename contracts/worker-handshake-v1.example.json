@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "selectedProtocol": "1.0",
+  "workerVersion": "0.1.0",
+  "pythonVersion": "3.13.14",
+  "packageMetadataSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "capabilities": [
+    "analysis.ytdlp",
+    "analysis.streamlink",
+    "analysis.static"
+  ],
+  "adapters": [],
+  "tools": []
+}

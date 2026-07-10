@@ -1,0 +1,271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediatrace.local/schemas/download-plan-v1.json",
+  "title": "DownloadPlanV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "planVersion",
+    "id",
+    "analysisJobId",
+    "candidateId",
+    "sourcePage",
+    "engine",
+    "tracks",
+    "output",
+    "postProcess",
+    "requestContextReference",
+    "toolVersions",
+    "freshSourcePolicy",
+    "createdAtUtc",
+    "planHash"
+  ],
+  "properties": {
+    "planVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "analysisJobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "candidateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sourcePage": {
+      "$ref": "#/$defs/sensitivePage"
+    },
+    "engine": {
+      "enum": [
+        "Httpx",
+        "YtDlp",
+        "Streamlink",
+        "Ffmpeg"
+      ]
+    },
+    "tracks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/track"
+      }
+    },
+    "output": {
+      "$ref": "#/$defs/output"
+    },
+    "postProcess": {
+      "$ref": "#/$defs/post"
+    },
+    "requestContextReference": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/requestContext"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "toolVersions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "minProperties": 1
+    },
+    "freshSourcePolicy": {
+      "$ref": "#/$defs/freshSource"
+    },
+    "createdAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "planHash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "sensitivePage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "displayUrl"
+      ],
+      "properties": {
+        "displayUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "secretReferenceId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formatKey",
+        "trackKind"
+      ],
+      "properties": {
+        "formatKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "trackKind": {
+          "enum": [
+            "Muxed",
+            "Video",
+            "Audio",
+            "Subtitle"
+          ]
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rootDirectory",
+        "relativeFileName",
+        "container",
+        "collisionPolicy"
+      ],
+      "properties": {
+        "rootDirectory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32767
+        },
+        "relativeFileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "container": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "collisionPolicy": {
+          "enum": [
+            "Rename",
+            "Skip",
+            "OverwriteAfterConfirmation"
+          ]
+        }
+      }
+    },
+    "post": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mux",
+        "embedMetadata",
+        "embedThumbnail",
+        "subtitleMode",
+        "audioOnly",
+        "transcode"
+      ],
+      "properties": {
+        "mux": {
+          "type": "boolean"
+        },
+        "embedMetadata": {
+          "type": "boolean"
+        },
+        "embedThumbnail": {
+          "type": "boolean"
+        },
+        "subtitleMode": {
+          "enum": [
+            "None",
+            "Separate",
+            "Embed"
+          ]
+        },
+        "audioOnly": {
+          "type": "boolean"
+        },
+        "transcode": {
+          "const": false
+        }
+      }
+    },
+    "requestContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secretReferenceId",
+        "requiredHeaderNames"
+      ],
+      "properties": {
+        "secretReferenceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "requiredHeaderNames": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "browserProfileId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "expiresAtUtc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "freshSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resolveBeforeAttempt",
+        "refreshWhenExpiresWithinSeconds"
+      ],
+      "properties": {
+        "resolveBeforeAttempt": {
+          "type": "boolean"
+        },
+        "refreshWhenExpiresWithinSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400
+        }
+      }
+    }
+  }
+}

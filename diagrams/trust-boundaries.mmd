@@ -1,0 +1,22 @@
+flowchart TB
+  subgraph TrustedHost[Trusted .NET Host]
+    APP[WPF + Application]
+    DB[(SQLite)]
+    SEC[DPAPI]
+  end
+  subgraph WorkerZone[Supervised Python Worker]
+    PY[Worker]
+    PLUG[Allowlisted plugins]
+  end
+  subgraph ChildTools[Child runtimes]
+    CH[Chromium]
+    FF[FFmpeg/FFprobe]
+  end
+  WEB[Untrusted websites/media]
+  APP <-->|validated framed IPC| PY
+  PY --> PLUG
+  PY --> CH
+  PY --> FF
+  PY
+  CH --> WEB
+  PY --> WEB

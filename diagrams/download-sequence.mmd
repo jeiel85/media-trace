@@ -1,0 +1,23 @@
+sequenceDiagram
+    actor User
+    participant UI as WPF UI
+    participant P as Plan Builder
+    participant Q as Queue Worker
+    participant SEC as Secret Lease
+    participant E as Download Engine
+    participant FF as FFmpeg/FFprobe
+    participant DB as SQLite
+
+    User->>UI: Select tracks and output
+    UI->>P: CreateDownloadPlan
+    P-->>UI: Immutable plan + hash
+    UI->>Q: Queue plan
+    Q->>SEC: Acquire request context
+    Q->>E: Execute download
+    E-->>Q: progress
+    Q->>FF: mux/remux if needed
+    Q->>FF: validate output
+    FF-->>Q: stream metadata/result
+    Q->>DB: Complete history
+    Q->>SEC: Dispose lease
+    Q-->>UI: Completed or typed failure

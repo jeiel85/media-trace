@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mediatrace.local/contracts/worker-handshake-v2.schema.json",
+  "title": "WorkerHandshakeV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "selectedProtocol",
+    "workerVersion",
+    "pythonVersion",
+    "packageMetadataSha256",
+    "capabilities",
+    "adapters",
+    "tools"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "selectedProtocol": {
+      "pattern": "^1\\.\\d+$"
+    },
+    "workerVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "pythonVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "packageMetadataSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 100
+      }
+    },
+    "adapters": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "tools": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

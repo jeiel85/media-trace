@@ -1,0 +1,14 @@
+from __future__ import annotations
+
+import sys
+
+from mediatrace_worker.protocol.framing import FrameReader, FrameWriter
+from mediatrace_worker.protocol.server import ProtocolServer
+
+
+async def run_worker() -> None:
+    # stdout is exclusively reserved for framed protocol messages.
+    reader = FrameReader(sys.stdin.buffer)
+    writer = FrameWriter(sys.stdout.buffer)
+    server = ProtocolServer(reader=reader, writer=writer)
+    await server.run()
