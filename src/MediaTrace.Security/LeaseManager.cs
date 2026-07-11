@@ -17,11 +17,16 @@ namespace MediaTrace.Security;
 ///
 /// The worker resolves a lease id back to a path by joining it onto this exact same
 /// <see cref="LeaseRoot"/> convention (see python/src/mediatrace_worker/core/leases.py)
-/// rather than being told the path over IPC; both sides derive it from
-/// %LOCALAPPDATA%\MediaTrace\leases directly (not platformdirs' app-author nesting,
-/// which only the Python side uses elsewhere and is not guaranteed to match a parallel
-/// .NET implementation - see GOAL 8's WorkerSupervisor.LocateWorker bug for why
-/// independently-duplicated path logic across languages is treated as a real risk here).
+/// rather than being told the path over IPC. The two sides reach the same
+/// %LOCALAPPDATA%\MediaTrace\leases root through different mechanisms - this host uses the
+/// known-folder API (Environment.GetFolderPath(SpecialFolder.LocalApplicationData)) while
+/// the worker reads the LOCALAPPDATA environment variable - so WorkerSupervisor.BuildStartInfo
+/// pins the worker's LOCALAPPDATA to this host's resolved value, making them agree
+/// byte-for-byte even when the ambient env var and the known-folder API would otherwise
+/// diverge (not platformdirs' app-author nesting, which only the Python side uses elsewhere
+/// and is not guaranteed to match a parallel .NET implementation - see GOAL 8's
+/// WorkerSupervisor.LocateWorker bug for why independently-duplicated path logic across
+/// languages is treated as a real risk here).
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class LeaseManager

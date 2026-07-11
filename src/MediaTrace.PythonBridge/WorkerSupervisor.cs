@@ -77,6 +77,36 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
         return ("python", "-m mediatrace_worker");
     }
 
+    /// <summary>
+    /// Builds the worker's <see cref="ProcessStartInfo"/> with the framed-stdio pipes
+    /// redirected and the child's <c>LOCALAPPDATA</c> pinned to the host's resolved
+    /// known-folder path. The worker derives its lease root from that env var
+    /// (python/src/mediatrace_worker/core/leases.py's <c>leases_root()</c>), while the
+    /// host's LeaseManager default root uses the same
+    /// <c>Environment.GetFolderPath(SpecialFolder.LocalApplicationData)</c>; pinning makes
+    /// both resolve %LOCALAPPDATA%\MediaTrace\leases from one value even when the ambient
+    /// env var and the known-folder API would otherwise diverge (redirected/overridden
+    /// profile), which fails the job-directory lease with SEC-001 ("resolved job directory
+    /// escapes the lease root").
+    /// </summary>
+    public static ProcessStartInfo BuildStartInfo(string fileName, string? arguments, string workingDirectory)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = fileName,
+            Arguments = arguments ?? string.Empty,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = workingDirectory,
+        };
+        psi.EnvironmentVariables["LOCALAPPDATA"] =
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return psi;
+    }
+
     public async Task<WorkerProcess> StartAsync(CancellationToken ct)
     {
         if (_state is not WorkerState.NotStarted and not WorkerState.Stopped and not WorkerState.Faulted)
@@ -88,17 +118,7 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
         {
             var (fileName, arguments) = LocateWorker(_pythonProjectRoot);
 
-            var psi = new ProcessStartInfo
-            {
-                FileName = fileName,
-                Arguments = arguments ?? string.Empty,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                WorkingDirectory = _pythonProjectRoot,
-            };
+            var psi = BuildStartInfo(fileName, arguments, _pythonProjectRoot);
 
             _process = Process.Start(psi)
                 ?? throw new InvalidOperationException("Process.Start returned null");

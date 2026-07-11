@@ -36,11 +36,14 @@ class SecretLeaseContent(BaseModel):
 def leases_root() -> Path:
     """The ACL-restricted per-user directory the host materializes leases under.
 
-    Both processes derive this identically from the inherited LOCALAPPDATA
-    environment variable - not platformdirs' app-author nesting (used elsewhere
+    This worker reads the inherited LOCALAPPDATA environment variable, which the
+    host pins (MediaTrace.PythonBridge WorkerSupervisor.BuildStartInfo) to the value
+    it resolved via the known-folder API - so both sides agree on this exact path
+    byte-for-byte even when the ambient env var and the known-folder API would
+    otherwise diverge. This is not platformdirs' app-author nesting (used elsewhere
     for browser-profiles), which is Python-only and not guaranteed to match a
     parallel .NET implementation. See MediaTrace.Security.LeaseManager for the
-    host-side counterpart that must agree on this exact path byte-for-byte.
+    host-side counterpart.
     """
     base = os.environ.get("LOCALAPPDATA")
     if not base:
