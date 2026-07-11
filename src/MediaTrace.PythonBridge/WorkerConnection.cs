@@ -1,12 +1,11 @@
 using System.Globalization;
-using MediaTrace.PythonBridge;
 
-namespace MediaTrace.App.Services;
+namespace MediaTrace.PythonBridge;
 
 /// <summary>
 /// Owns the single Python worker process and its <see cref="WorkerIpcClient"/> for the
 /// app's lifetime: lazily launches and initializes the worker on first use, and hands
-/// out the same connected client to every caller afterward. ViewModels depend on this
+/// out the same connected client to every caller afterward. Callers depend on this
 /// rather than <see cref="IWorkerSupervisor"/> directly so they never have to reason
 /// about launch/handshake sequencing themselves.
 /// </summary>

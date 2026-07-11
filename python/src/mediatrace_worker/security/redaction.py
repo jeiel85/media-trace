@@ -10,6 +10,13 @@ _SENSITIVE_KEY_RE = re.compile(
     r"(?i)(authorization|proxy[-_]?authorization|cookie|set[-_]?cookie|token|jwt|secret|password|passwd|credential|api[-_]?key|access[-_]?key|session|signature|signed|policy|private[-_]?key|client[-_]?secret|refresh[-_]?token|expires)"
 )
 _OPAQUE_PATH_RE = re.compile(r"^(?:[A-Za-z0-9_-]{24,}|[A-Fa-f0-9]{20,})$")
+# A JWT-shaped path segment (header.payload.signature, each part base64url) is exactly
+# as sensitive as an opaque token but _OPAQUE_PATH_RE's character class excludes '.', so
+# it never matched - discovered via an adversarial diagnostic-export audit (GOAL 10):
+# a JWT embedded in a URL path (no query string) passed through redact_url() completely
+# unredacted. Each segment must be non-trivial length to avoid matching short dotted
+# strings like version numbers or file extensions.
+_JWT_LIKE_PATH_RE = re.compile(r"^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$")
 _MAX_DEPTH = 12
 _SAFE_QUERY_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
 _MAX_ITEMS = 1_000
@@ -41,7 +48,11 @@ def redact_url(url: str) -> str:
     segments: list[str] = []
     for segment in parts.path.split("/"):
         decoded = segment
-        if _OPAQUE_PATH_RE.fullmatch(decoded) or is_sensitive_key(decoded):
+        if (
+            _OPAQUE_PATH_RE.fullmatch(decoded)
+            or _JWT_LIKE_PATH_RE.fullmatch(decoded)
+            or is_sensitive_key(decoded)
+        ):
             segments.append(quote(_REDACTED, safe=""))
         else:
             segments.append(segment[:200])

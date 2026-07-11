@@ -15,4 +15,19 @@
   <s:String x:Key="ColumnScore">점수</s:String>
   <s:String x:Key="ColumnProtection">보호 상태</s:String>
   <s:String x:Key="ColumnFormat">형식</s:String>
+  <s:String x:Key="ColumnActions">작업</s:String>
+  <s:String x:Key="Download">다운로드</s:String>
+  <s:String x:Key="Refresh">새로고침</s:String>
+  <s:String x:Key="OpenContainingFolder">폴더 열기</s:String>
+  <s:String x:Key="ColumnState">상태</s:String>
+  <s:String x:Key="ColumnProgress">진행률</s:String>
+  <s:String x:Key="ColumnOutputPath">출력 경로</s:String>
+  <s:String x:Key="ColumnError">오류</s:String>
+  <s:String x:Key="ColumnTitle">제목</s:String>
+  <s:String x:Key="ColumnSourceHost">소스</s:String>
+  <s:String x:Key="ColumnSize">크기</s:String>
+  <s:String x:Key="ColumnCompleted">완료 시각</s:String>
+  <s:String x:Key="QueueEmpty">아직 다운로드가 없습니다.</s:String>
+  <s:String x:Key="LibraryEmpty">완료된 다운로드가 아직 없습니다.</s:String>
+  <s:String x:Key="ExportDiagnostics">진단 내보내기</s:String>
 </ResourceDictionary>

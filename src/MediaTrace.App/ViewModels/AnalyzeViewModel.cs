@@ -1,10 +1,11 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Text;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MediaTrace.App.Services;
 using MediaTrace.Contracts;
+using MediaTrace.Downloads;
 using MediaTrace.PythonBridge;
 using MediaTrace.Security;
 
@@ -14,19 +15,29 @@ namespace MediaTrace.App.ViewModels;
 /// Drives a single page-URL analysis: sends <c>analysis.start</c>, listens for this
 /// operation's <see cref="WorkerIpcClient.EventReceived"/> events until a terminal
 /// event arrives, and projects the resulting <see cref="AnalysisResultV1"/> into
-/// <see cref="Candidates"/> for the view to bind against.
+/// <see cref="Candidates"/> for the view to bind against. Also owns the "Download"
+/// action per candidate, since only this view model has the in-memory
+/// candidate-to-source-url secret mapping (<see cref="_candidateSourceUrlLeases"/>)
+/// a download needs.
 /// </summary>
 public sealed partial class AnalyzeViewModel : ObservableObject
 {
     private readonly WorkerConnection _connection;
     private readonly SecretStore _secretStore;
+    private readonly DownloadQueueScheduler _downloadScheduler;
     private readonly Dictionary<Guid, string> _candidateSourceUrlLeases = [];
     private string? _activeOperationId;
+    private Guid? _lastAnalysisJobId;
+    private string? _lastSourcePageDisplayUrl;
+    private string? _lastMetadataTitle;
+    private bool? _lastIsLive;
+    private IReadOnlyDictionary<string, string> _lastToolVersions = new Dictionary<string, string>();
 
-    public AnalyzeViewModel(WorkerConnection connection, SecretStore secretStore)
+    public AnalyzeViewModel(WorkerConnection connection, SecretStore secretStore, DownloadQueueScheduler downloadScheduler)
     {
         _connection = connection;
         _secretStore = secretStore;
+        _downloadScheduler = downloadScheduler;
     }
 
     [ObservableProperty]
@@ -46,6 +57,9 @@ public sealed partial class AnalyzeViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _hasProtectedCandidates;
+
+    [ObservableProperty]
+    private string? _downloadStatusMessage;
 
     public ObservableCollection<CandidateViewModel> Candidates { get; } = [];
 
@@ -231,6 +245,12 @@ public sealed partial class AnalyzeViewModel : ObservableObject
 
         HasProtectedCandidates = result.ProtectionStatus != ProtectionStatus.None;
 
+        _lastAnalysisJobId = result.AnalysisJobId;
+        _lastSourcePageDisplayUrl = result.SourcePage.DisplayUrl;
+        _lastMetadataTitle = result.Metadata?.Title;
+        _lastIsLive = result.Metadata?.IsLive;
+        _lastToolVersions = result.ToolVersions;
+
         StatusMessage = result.State switch
         {
             AnalysisState.Completed => $"Found {Candidates.Count} candidate(s).",
@@ -242,5 +262,101 @@ public sealed partial class AnalyzeViewModel : ObservableObject
 
         if (result.Error is { } error)
             ErrorMessage = error.SafeTechnicalMessage;
+    }
+
+    private bool CanDownload(CandidateViewModel? candidateViewModel) =>
+        candidateViewModel is { IsProtected: false } && _lastAnalysisJobId is not null;
+
+    /// <summary>
+    /// Builds a <see cref="DownloadPlanV1"/> for the chosen candidate's best format and
+    /// hands it to the shared <see cref="DownloadQueueScheduler"/>. Requires a resolvable
+    /// source URL, which only exists for candidates whose candidate.sourceUrl evidence was
+    /// captured during this session (see <see cref="CaptureCandidateSourceUrl"/>) - a job
+    /// recovered after a restart has no such mapping, which is why the scheduler itself
+    /// also fails closed with DL-003 for that case (see DownloadQueueScheduler remarks).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDownload))]
+    private async Task DownloadAsync(CandidateViewModel? candidateViewModel)
+    {
+        if (candidateViewModel is null || _lastAnalysisJobId is null)
+            return;
+        AnalysisCandidate candidate = candidateViewModel.Candidate;
+
+        if (candidate.RequiresSession)
+        {
+            DownloadStatusMessage = "This source requires a signed-in session; session-aware downloads are not yet supported.";
+            return;
+        }
+        if (candidate.RequestUrlSecretReferenceId is not { } secretReferenceId)
+        {
+            DownloadStatusMessage = "No resolvable source was captured for this candidate; re-run analysis.";
+            return;
+        }
+        MediaFormat? format = SelectDefaultFormat(candidate);
+        if (format is null)
+        {
+            DownloadStatusMessage = "This candidate has no downloadable format.";
+            return;
+        }
+
+        string outputDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "MediaTrace");
+        Directory.CreateDirectory(outputDirectory);
+        string title = string.IsNullOrWhiteSpace(_lastMetadataTitle) ? DeriveTitleFromUrl(candidate.DisplayUrl) : _lastMetadataTitle!;
+        string fileName = $"{SanitizeFileName(title)}.{format.Container ?? "mp4"}";
+
+        try
+        {
+            DownloadPlanV1 plan = DownloadPlanBuilder.Build(new CreateDownloadPlanRequest
+            {
+                AnalysisJobId = _lastAnalysisJobId.Value,
+                Candidate = candidate,
+                SourcePageDisplayUrl = _lastSourcePageDisplayUrl ?? candidate.DisplayUrl,
+                IsLive = _lastIsLive,
+                OutputRootDirectory = outputDirectory,
+                OutputRelativeFileName = fileName,
+                SelectedFormatKeys = [format.FormatKey],
+                ToolVersions = _lastToolVersions,
+            });
+
+            await _downloadScheduler.EnqueueAsync(new EnqueueDownloadRequest
+            {
+                Plan = plan,
+                Candidate = candidate,
+                ResolvedUrlSecretReferenceId = secretReferenceId,
+                FinalOutputPath = Path.Combine(outputDirectory, fileName),
+                Title = title,
+                SourceHost = TryGetHost(candidate.DisplayUrl) ?? TryGetHost(_lastSourcePageDisplayUrl) ?? "unknown",
+                SourcePageDisplayUrl = _lastSourcePageDisplayUrl ?? candidate.DisplayUrl,
+            }, CancellationToken.None).ConfigureAwait(true);
+
+            DownloadStatusMessage = $"Queued for download: {fileName}";
+        }
+        catch (ProtectedMediaException ex)
+        {
+            DownloadStatusMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            DownloadStatusMessage = $"Could not queue this download: {ex.Message}";
+        }
+    }
+
+    private static MediaFormat? SelectDefaultFormat(AnalysisCandidate candidate) => candidate.Formats
+        .OrderByDescending(f => f.Height ?? 0)
+        .ThenByDescending(f => f.Bitrate ?? 0)
+        .FirstOrDefault();
+
+    private static string? TryGetHost(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? uri.Host : null;
+
+    private static string DeriveTitleFromUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? Path.GetFileNameWithoutExtension(uri.LocalPath) is { Length: > 0 } name ? name : uri.Host : "download";
+
+    private static string SanitizeFileName(string name)
+    {
+        foreach (char invalid in Path.GetInvalidFileNameChars())
+            name = name.Replace(invalid, '_');
+        return string.IsNullOrWhiteSpace(name) ? "download" : name.Trim();
     }
 }

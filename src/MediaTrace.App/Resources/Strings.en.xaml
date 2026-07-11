@@ -15,4 +15,19 @@
   <s:String x:Key="ColumnScore">Score</s:String>
   <s:String x:Key="ColumnProtection">Protection</s:String>
   <s:String x:Key="ColumnFormat">Format</s:String>
+  <s:String x:Key="ColumnActions">Actions</s:String>
+  <s:String x:Key="Download">Download</s:String>
+  <s:String x:Key="Refresh">Refresh</s:String>
+  <s:String x:Key="OpenContainingFolder">Open folder</s:String>
+  <s:String x:Key="ColumnState">State</s:String>
+  <s:String x:Key="ColumnProgress">Progress</s:String>
+  <s:String x:Key="ColumnOutputPath">Output</s:String>
+  <s:String x:Key="ColumnError">Error</s:String>
+  <s:String x:Key="ColumnTitle">Title</s:String>
+  <s:String x:Key="ColumnSourceHost">Source</s:String>
+  <s:String x:Key="ColumnSize">Size</s:String>
+  <s:String x:Key="ColumnCompleted">Completed</s:String>
+  <s:String x:Key="QueueEmpty">No downloads yet.</s:String>
+  <s:String x:Key="LibraryEmpty">No completed downloads yet.</s:String>
+  <s:String x:Key="ExportDiagnostics">Export diagnostics</s:String>
 </ResourceDictionary>

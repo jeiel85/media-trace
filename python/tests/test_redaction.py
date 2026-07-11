@@ -39,3 +39,13 @@ def test_bare_query_token_is_not_preserved_as_a_parameter_name() -> None:
     value = redact_url(f"https://cdn.example/video?{secret}")
     assert secret not in value
     assert "param1=%3Credacted%3E" in value
+
+
+def test_jwt_shaped_path_segment_is_redacted_even_without_a_query_string() -> None:
+    # Regression: _OPAQUE_PATH_RE's character class excluded '.', so a JWT
+    # (header.payload.signature, dot-separated) placed directly in the URL path -
+    # common for signed CDN/stream URLs - passed through completely unredacted.
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEyMyJ9.SGVsbG9Xb3JsZFNpZ25hdHVyZQ"
+    value = redact_url(f"https://stream.cdn.example/hls/{jwt}/master.m3u8")
+    assert jwt not in value
+    assert "master.m3u8" in value

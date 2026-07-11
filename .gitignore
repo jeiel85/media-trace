@@ -19,14 +19,15 @@ tools/
 runtime/
 playwright/.local-browsers/
 
-# MediaTrace local state and secrets
+# MediaTrace local state and secrets (repo-root only - anchored so these don't
+# shadow like-named source directories, e.g. src/MediaTrace.Downloads/Diagnostics/)
 *.db
 *.db-shm
 *.db-wal
-logs/
-diagnostics/
-temp/
-profiles/
+/logs/
+/diagnostics/
+/temp/
+/profiles/
 config/toolchain-lock.json
 
 # Generated test media

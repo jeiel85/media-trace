@@ -460,6 +460,7 @@
           "MediaTrace.Application": "[1.0.0, )",
           "MediaTrace.Contracts": "[1.0.0, )",
           "MediaTrace.Domain": "[1.0.0, )",
+          "MediaTrace.Persistence": "[1.0.0, )",
           "MediaTrace.PythonBridge": "[1.0.0, )",
           "MediaTrace.Security": "[1.0.0, )",
           "MediaTrace.Tooling": "[1.0.0, )"

@@ -5,9 +5,11 @@ namespace MediaTrace.App;
 
 public partial class MainWindow : Window
 {
-    public MainWindow(AnalyzeViewModel analyzeViewModel)
+    public MainWindow(AnalyzeViewModel analyzeViewModel, QueueViewModel queueViewModel, LibraryViewModel libraryViewModel)
     {
         InitializeComponent();
-        DataContext = analyzeViewModel;
+        AnalyzeViewControl.DataContext = analyzeViewModel;
+        QueueViewControl.DataContext = queueViewModel;
+        LibraryViewControl.DataContext = libraryViewModel;
     }
 }

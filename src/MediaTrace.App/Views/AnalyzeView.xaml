@@ -25,12 +25,13 @@
         <StackPanel Grid.Row="1" Margin="0,8,0,0">
             <TextBlock Text="{Binding StatusMessage}" />
             <TextBlock Text="{Binding ErrorMessage}" Foreground="Red" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding DownloadStatusMessage}" TextWrapping="Wrap" />
             <TextBlock Text="{DynamicResource ProtectedMediaWarning}"
                        Foreground="DarkOrange"
                        Visibility="{Binding HasProtectedCandidates, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </StackPanel>
 
-        <ListView Grid.Row="2" Margin="0,8,0,0" ItemsSource="{Binding Candidates}">
+        <ListView Grid.Row="2" Margin="0,8,0,0" x:Name="CandidatesListView" ItemsSource="{Binding Candidates}">
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="{DynamicResource ColumnRecommended}" DisplayMemberBinding="{Binding IsRecommended}" />
@@ -39,6 +40,15 @@
                     <GridViewColumn Header="{DynamicResource ColumnScore}" DisplayMemberBinding="{Binding Score}" />
                     <GridViewColumn Header="{DynamicResource ColumnProtection}" DisplayMemberBinding="{Binding ProtectionSummary}" />
                     <GridViewColumn Header="{DynamicResource ColumnFormat}" Width="260" DisplayMemberBinding="{Binding FormatSummary}" />
+                    <GridViewColumn Header="{DynamicResource ColumnActions}">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="{DynamicResource Download}"
+                                        Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
                 </GridView>
             </ListView.View>
         </ListView>

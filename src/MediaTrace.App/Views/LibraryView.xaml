@@ -1,0 +1,34 @@
+<UserControl x:Class="MediaTrace.App.Views.LibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Button Grid.Row="0" HorizontalAlignment="Right" MinWidth="80"
+                Content="{DynamicResource Refresh}"
+                Command="{Binding RefreshCommand}" />
+
+        <ListView Grid.Row="1" Margin="0,8,0,0" x:Name="ItemsListView" ItemsSource="{Binding Items}">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="{DynamicResource ColumnTitle}" Width="260" DisplayMemberBinding="{Binding Title}" />
+                    <GridViewColumn Header="{DynamicResource ColumnSourceHost}" DisplayMemberBinding="{Binding SourceHost}" />
+                    <GridViewColumn Header="{DynamicResource ColumnSize}" DisplayMemberBinding="{Binding FileSizeDisplay}" />
+                    <GridViewColumn Header="{DynamicResource ColumnCompleted}" Width="180" DisplayMemberBinding="{Binding CompletedAtUtc}" />
+                    <GridViewColumn Header="{DynamicResource ColumnActions}">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="{DynamicResource OpenContainingFolder}"
+                                        Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </Grid>
+</UserControl>
