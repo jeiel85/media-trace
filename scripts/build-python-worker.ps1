@@ -1,7 +1,15 @@
 [CmdletBinding()]
 param(
     [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')),
-    [string]$OutputRoot = (Join-Path $RepositoryRoot 'artifacts/python-worker')
+    [string]$OutputRoot = (Join-Path $RepositoryRoot 'artifacts/python-worker'),
+    # Skip the source-level ruff/pyright/pytest/pip-audit gates and go straight to the
+    # PyInstaller build + packaged-worker smoke test. Intended for the release workflow,
+    # where CI already runs those exact gates on every push to the released commit; the
+    # coverage-instrumented pytest here is additionally flaky on timing-sensitive
+    # browser-analyzer tests (coverage overhead shifts real-browser event timing), so
+    # re-running it during packaging is both redundant and unreliable. Defaults off, so
+    # manual/dev runs still validate. The package-level smoke test always runs.
+    [switch]$SkipValidation
 )
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion -lt [Version]'7.4') { throw 'PowerShell 7.4 or newer is required.' }
@@ -42,11 +50,16 @@ try {
     Invoke-Uv -Arguments $syncArguments -FailureMessage 'Frozen wheel-only sync failed.'
 
     $env:PYTHONPATH = (Join-Path $pythonRoot 'src')
-    Invoke-Uv -Arguments @('run', '--no-sync', 'ruff', 'format', '--check', '.') -FailureMessage 'Ruff format check failed.'
-    Invoke-Uv -Arguments @('run', '--no-sync', 'ruff', 'check', '.') -FailureMessage 'Ruff lint failed.'
-    Invoke-Uv -Arguments @('run', '--no-sync', 'pyright') -FailureMessage 'Pyright failed.'
-    Invoke-Uv -Arguments @('run', '--no-sync', 'pytest', '--cov=mediatrace_worker', '--cov-report=xml') -FailureMessage 'Pytest failed.'
-    Invoke-Uv -Arguments @('run', '--no-sync', 'pip-audit', '--strict') -FailureMessage 'pip-audit failed.'
+    if (-not $SkipValidation) {
+        Invoke-Uv -Arguments @('run', '--no-sync', 'ruff', 'format', '--check', '.') -FailureMessage 'Ruff format check failed.'
+        Invoke-Uv -Arguments @('run', '--no-sync', 'ruff', 'check', '.') -FailureMessage 'Ruff lint failed.'
+        Invoke-Uv -Arguments @('run', '--no-sync', 'pyright') -FailureMessage 'Pyright failed.'
+        Invoke-Uv -Arguments @('run', '--no-sync', 'pytest', '--cov=mediatrace_worker', '--cov-report=xml') -FailureMessage 'Pytest failed.'
+        Invoke-Uv -Arguments @('run', '--no-sync', 'pip-audit', '--strict') -FailureMessage 'pip-audit failed.'
+    }
+    else {
+        Write-Output 'SkipValidation set: skipping ruff/pyright/pytest/pip-audit (CI validates); building worker + smoke test only.'
+    }
 
     Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
     Invoke-Uv -Arguments @('run', '--no-sync', 'pyinstaller', '--noconfirm', '--clean', 'MediaTrace.Worker.spec') `

@@ -62,9 +62,13 @@ jobs:
           uv sync --frozen --all-groups
           uv run --no-sync playwright install chromium
 
-      - name: Build Python worker (PyInstaller onedir + gates + smoke test)
+      # CI (ci.yml) runs ruff/pyright/pytest/pip-audit on every push to this commit, so the
+      # release builds with -SkipValidation: it still runs the packaged-worker smoke test but
+      # skips the redundant source gates (whose coverage-instrumented pytest is flaky on
+      # timing-sensitive browser tests).
+      - name: Build Python worker (PyInstaller onedir + smoke test)
         shell: pwsh
-        run: ./scripts/build-python-worker.ps1
+        run: ./scripts/build-python-worker.ps1 -SkipValidation
 
       - name: Download FFmpeg (gyan.dev GPL build)
         id: ffmpeg
