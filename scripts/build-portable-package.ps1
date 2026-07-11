@@ -25,8 +25,12 @@ Set-StrictMode -Version Latest
 Write-Output 'Publishing self-contained MediaTrace.App (win-x64)...'
 $publishDir = Join-Path $RepositoryRoot 'artifacts/portable-package/_publish'
 Remove-Item -Recurse -Force $publishDir -ErrorAction SilentlyContinue
+# Self-contained -r win-x64 pulls RID-specific runtime packages that the committed,
+# RID-agnostic packages.lock.json doesn't list, which trips RestoreLockedMode (enabled
+# when CI=true, see Directory.Build.props). Relax locked mode for this publish only; the
+# non-RID packages still resolve to their locked versions and the committed lock stays put.
 dotnet publish (Join-Path $RepositoryRoot 'src/MediaTrace.App/MediaTrace.App.csproj') `
-    -c Release -r win-x64 --self-contained true -o $publishDir
+    -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=false -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
 Write-Output "Assembling portable package at $OutputRoot ..."
