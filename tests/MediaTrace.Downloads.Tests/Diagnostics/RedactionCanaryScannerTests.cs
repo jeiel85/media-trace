@@ -8,6 +8,8 @@ namespace MediaTrace.Downloads.Tests.Diagnostics;
 [TestClass]
 public sealed class RedactionCanaryScannerTests
 {
+    private static readonly JsonSerializerOptions IndentedJsonOptions = new() { WriteIndented = true };
+
     [TestMethod]
     public void Scan_DetectsSensitiveJsonKeyValuePair()
     {
@@ -108,7 +110,7 @@ public sealed class RedactionCanaryScannerTests
             }),
             CreatedAtUtc = DateTimeOffset.UtcNow.ToString("O"),
         };
-        string content = JsonSerializer.Serialize(plan, new JsonSerializerOptions { WriteIndented = true });
+        string content = JsonSerializer.Serialize(plan, IndentedJsonOptions);
         var files = new List<(string RelativePath, string Content)> { ("records/download-plans.json", content) };
 
         CanaryScanResult result = RedactionCanaryScanner.Scan(files);

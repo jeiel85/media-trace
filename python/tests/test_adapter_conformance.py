@@ -60,7 +60,7 @@ _LEAKED_PATH_OR_QUERY_RE = re.compile(re.escape(_UNREACHABLE_HOST) + r"[/?]")
 _EMPTY_RULES_ROOT = Path(__file__).parent / "_no_such_rules_dir_for_adapter_conformance"
 
 _REGISTRY_ADAPTERS: tuple[Analyzer, ...] = cast(
-    "tuple[Analyzer, ...]", create_default_registry().adapters
+    "tuple[Analyzer, ...]", create_default_registry(NetworkTargetPolicy()).adapters
 )
 _SUBJECTS: tuple[Analyzer, ...] = (
     *_REGISTRY_ADAPTERS,
@@ -85,8 +85,8 @@ def test_adapter_id_is_nonempty_string(subject: Analyzer) -> None:
 
 
 def test_create_default_registry_ids_are_deterministic_across_calls() -> None:
-    first = create_default_registry()
-    second = create_default_registry()
+    first = create_default_registry(NetworkTargetPolicy())
+    second = create_default_registry(NetworkTargetPolicy())
 
     first_ids = {adapter.adapter_id for adapter in first.adapters}
     second_ids = {adapter.adapter_id for adapter in second.adapters}

@@ -218,7 +218,7 @@ public sealed class DiagnosticPackageBuilderTests : IAsyncDisposable
         }
     }
 
-    private async Task<(string AnalysisJobId, string CandidateId, string PlanId)> SeedAnalysisScopeAsync(Repos repos, string now)
+    private static async Task<(string AnalysisJobId, string CandidateId, string PlanId)> SeedAnalysisScopeAsync(Repos repos, string now)
     {
         string analysisJobId = AnalysisJobId.New().ToString();
         await repos.AnalysisJobs.InsertAsync(new AnalysisJobRow

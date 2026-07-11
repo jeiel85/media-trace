@@ -74,7 +74,7 @@ public sealed class LibraryViewModelTests : IAsyncDisposable
         vm.OpenContainingFolderCommand.Execute(item);
     }
 
-    private async Task<string> SeedCompletedDownloadJobAsync(Repos repos, string now)
+    private static async Task<string> SeedCompletedDownloadJobAsync(Repos repos, string now)
     {
         string analysisJobId = AnalysisJobId.New().ToString();
         await repos.AnalysisJobs.InsertAsync(new AnalysisJobRow

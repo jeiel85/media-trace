@@ -10,14 +10,16 @@ from yt_dlp.utils import DownloadError, ExtractorError
 
 from mediatrace_worker.adapters.base import AdapterError, BaseAnalyzerAdapter, MediaCandidate
 from mediatrace_worker.analyzers.contracts import AnalyzerContext, AnalyzerEvidence
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy, NetworkTargetRejected
 
 
 class YtDlpAdapter(BaseAnalyzerAdapter):
     adapter_id = "yt-dlp"
     host_patterns: tuple[str, ...] = ()
 
-    def __init__(self) -> None:
+    def __init__(self, policy: NetworkTargetPolicy) -> None:
         super().__init__()
+        self._policy = policy
         self._capabilities = frozenset({"hls", "dash", "metadata", "subtitles", "formats"})
 
     def _build_options(self, context: AnalyzerContext) -> dict[str, Any]:
@@ -150,6 +152,33 @@ class YtDlpAdapter(BaseAnalyzerAdapter):
         self,
         context: AnalyzerContext,
     ) -> AsyncIterator[AnalyzerEvidence]:
+        # yt-dlp performs its own internal HTTP requests that this validation cannot
+        # mediate per-request; this is the one interceptable request (the top-level
+        # page URL yt-dlp is launched against) and matches the same re-resolve-before-
+        # use check every other engine performs (38-private-v1-security-baseline.md
+        # section 3, item 6).
+        try:
+            await self._policy.validate_url(str(context.pageUrl))
+        except NetworkTargetRejected as exc:
+            yield self.error_to_evidence(
+                AdapterError(
+                    engine=self.adapter_id,
+                    errorType="NetworkTargetRejected",
+                    message=str(exc)[:500],
+                )
+            )
+            return
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            # A DNS resolution failure (socket.gaierror) or other transport error
+            # inside validate_url isn't a NetworkTargetRejected - without this fallback
+            # it would propagate out of this adapter's per-adapter isolation, matching
+            # the same broad-except pattern hls.py/dash.py/static_html.py already use
+            # around their own policy-mediated fetch calls.
+            yield self.error_to_evidence(self.normalize_error(exc))
+            return
+
         options = self._build_options(context)
         try:
             with yt_dlp.YoutubeDL(cast(Any, options)) as ydl:

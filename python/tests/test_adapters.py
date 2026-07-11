@@ -8,6 +8,7 @@ from pydantic import HttpUrl, ValidationError
 from streamlink.stream.hls.hls import HLSStream
 from streamlink.stream.http import HTTPStream
 
+import mediatrace_worker.security.network_policy as network_policy_module
 from mediatrace_worker.adapters.base import AdapterError, MediaCandidate
 from mediatrace_worker.adapters.chain import build_extractor_chain
 from mediatrace_worker.adapters.registry import AdapterRegistry, create_default_registry
@@ -15,8 +16,22 @@ from mediatrace_worker.adapters.streamlink import StreamlinkAdapter
 from mediatrace_worker.adapters.ytdlp import YtDlpAdapter
 from mediatrace_worker.analyzers.contracts import AnalyzerContext
 from mediatrace_worker.analyzers.pipeline import AnalyzerPipeline
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy
 
 PYDANTIC_URL = "https://example.com/video"
+
+
+def _resolve_public(_host: str, _port: int) -> tuple[str, ...]:
+    return ("93.184.216.34",)
+
+
+@pytest.fixture(autouse=True)
+def _approved_dns(monkeypatch: pytest.MonkeyPatch) -> None:  # pyright: ignore[reportUnusedFunction]
+    monkeypatch.setattr(network_policy_module, "_resolve_addresses", _resolve_public)
+
+
+def _policy(*hosts: str) -> NetworkTargetPolicy:
+    return NetworkTargetPolicy(approved_hosts=frozenset(hosts))
 
 
 def _make_context(url: str = PYDANTIC_URL) -> AnalyzerContext:
@@ -97,7 +112,7 @@ class TestAdapterError:
 class TestYtDlpAdapter:
     @pytest.fixture()
     def adapter(self) -> YtDlpAdapter:
-        return YtDlpAdapter()
+        return YtDlpAdapter(_policy("example.com"))
 
     def test_adapter_id(self, adapter: YtDlpAdapter) -> None:
         assert adapter.adapter_id == "yt-dlp"
@@ -210,11 +225,33 @@ class TestYtDlpAdapter:
         assert evidence.kind == "candidate"
         assert evidence.fields["sourceUrl"] == "https://example.com/v.mp4"
 
+    @pytest.mark.asyncio()
+    async def test_dns_failure_during_validation_yields_failure_not_raise(
+        self, adapter: YtDlpAdapter, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # A DNS resolution failure inside NetworkTargetPolicy.validate_url raises
+        # socket.gaierror, not NetworkTargetRejected - this must still be caught and
+        # turned into engine.failure evidence, not propagate out of analyze() and
+        # break the orchestrator's per-adapter exception isolation.
+        import socket
+
+        def _raise_gaierror(_host: str, _port: int) -> tuple[str, ...]:
+            raise socket.gaierror("simulated DNS failure")
+
+        monkeypatch.setattr(network_policy_module, "_resolve_addresses", _raise_gaierror)
+        context = _make_context()
+
+        evidence_list = [e async for e in adapter.analyze(context)]
+
+        assert len(evidence_list) == 1
+        assert evidence_list[0].kind == "engine.failure"
+        assert evidence_list[0].fields["errorType"] == "gaierror"
+
 
 class TestStreamlinkAdapter:
     @pytest.fixture()
     def adapter(self) -> StreamlinkAdapter:
-        return StreamlinkAdapter()
+        return StreamlinkAdapter(_policy("example.com"))
 
     def test_adapter_id(self, adapter: StreamlinkAdapter) -> None:
         assert adapter.adapter_id == "streamlink"
@@ -310,28 +347,50 @@ class TestStreamlinkAdapter:
         assert error.engine == "streamlink"
         assert error.errorType == "RuntimeError"
 
+    @pytest.mark.asyncio()
+    async def test_dns_failure_during_validation_yields_failure_not_raise(
+        self, adapter: StreamlinkAdapter, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # A DNS resolution failure inside NetworkTargetPolicy.validate_url raises
+        # socket.gaierror, not NetworkTargetRejected - this must still be caught and
+        # turned into engine.failure evidence, not propagate out of analyze() and
+        # break the orchestrator's per-adapter exception isolation.
+        import socket
+
+        def _raise_gaierror(_host: str, _port: int) -> tuple[str, ...]:
+            raise socket.gaierror("simulated DNS failure")
+
+        monkeypatch.setattr(network_policy_module, "_resolve_addresses", _raise_gaierror)
+        context = _make_context()
+
+        evidence_list = [e async for e in adapter.analyze(context)]
+
+        assert len(evidence_list) == 1
+        assert evidence_list[0].kind == "engine.failure"
+        assert evidence_list[0].fields["errorType"] == "gaierror"
+
 
 class TestRegistry:
     def test_create_default_registry(self) -> None:
-        registry = create_default_registry()
+        registry = create_default_registry(_policy("example.com"))
         assert len(registry.adapters) == 2
         ids = {a.adapter_id for a in registry.adapters}
         assert ids == {"yt-dlp", "streamlink"}
 
     def test_duplicate_adapter_id_raises(self) -> None:
-        adapter_a = YtDlpAdapter()
-        adapter_b = YtDlpAdapter()
+        adapter_a = YtDlpAdapter(_policy("example.com"))
+        adapter_b = YtDlpAdapter(_policy("example.com"))
         with pytest.raises(ValueError, match="duplicate"):
             AdapterRegistry.create([adapter_a, adapter_b])
 
     def test_get_adapter(self) -> None:
-        registry = create_default_registry()
+        registry = create_default_registry(_policy("example.com"))
         assert registry.get("yt-dlp") is not None
         assert registry.get("streamlink") is not None
         assert registry.get("nonexistent") is None
 
     def test_for_url(self) -> None:
-        registry = create_default_registry()
+        registry = create_default_registry(_policy("example.com"))
         yt = registry.adapters[0]
         if yt.adapter_id == "yt-dlp":
             assert registry.for_url("https://youtube.com/watch?v=123") == []
@@ -339,13 +398,13 @@ class TestRegistry:
 
 class TestExtractorChain:
     def test_build_extractor_chain_orders_ytdlp_before_streamlink(self) -> None:
-        registry = create_default_registry()
+        registry = create_default_registry(_policy("example.com"))
         chain = build_extractor_chain(registry)
         assert [a.adapter_id for a in chain] == ["yt-dlp", "streamlink"]
 
     @pytest.mark.asyncio()
     async def test_pipeline_runs_full_chain_with_provenance_and_fallback(self) -> None:
-        registry = create_default_registry()
+        registry = create_default_registry(_policy("example.com"))
         chain = build_extractor_chain(registry)
         pipeline = AnalyzerPipeline(analyzers=chain)
         context = _make_context()

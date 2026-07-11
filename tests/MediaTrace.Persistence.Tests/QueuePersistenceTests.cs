@@ -214,7 +214,7 @@ public sealed class QueuePersistenceTests : IAsyncDisposable
         Assert.AreEqual(1, await repo.CountAsync());
     }
 
-    private async Task<(string AnalysisJobId, string CandidateId)> SeedAnalysisJobAndCandidateAsync(SqliteConnectionFactory factory, string now)
+    private static async Task<(string AnalysisJobId, string CandidateId)> SeedAnalysisJobAndCandidateAsync(SqliteConnectionFactory factory, string now)
     {
         string analysisJobId = AnalysisJobId.New().ToString();
         await using (SqliteConnection conn = await factory.CreateAsync())
@@ -250,7 +250,7 @@ public sealed class QueuePersistenceTests : IAsyncDisposable
         return (analysisJobId, candidateId);
     }
 
-    private async Task<string> SeedDownloadPlanAsync(SqliteConnectionFactory factory, string analysisJobId, string candidateId, string now)
+    private static async Task<string> SeedDownloadPlanAsync(SqliteConnectionFactory factory, string analysisJobId, string candidateId, string now)
     {
         string planId = Guid.NewGuid().ToString("D");
         await using SqliteConnection conn = await factory.CreateAsync();
@@ -268,7 +268,7 @@ public sealed class QueuePersistenceTests : IAsyncDisposable
         return planId;
     }
 
-    private async Task<string> SeedDownloadJobAsync(SqliteConnectionFactory factory, string planId, string now)
+    private static async Task<string> SeedDownloadJobAsync(SqliteConnectionFactory factory, string planId, string now)
     {
         string downloadJobId = DownloadJobId.New().ToString();
         await using SqliteConnection conn = await factory.CreateAsync();

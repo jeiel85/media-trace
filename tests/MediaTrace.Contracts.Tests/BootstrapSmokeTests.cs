@@ -7,6 +7,8 @@ namespace MediaTrace.Contracts.Tests;
 [TestClass]
 public sealed class BootstrapSmokeTests
 {
+    private static readonly JsonSerializerOptions CompactJsonOptions = new() { WriteIndented = false };
+
     [TestMethod]
     public void ProjectLoads() => Assert.IsNotNull(GetType());
 
@@ -213,7 +215,7 @@ public sealed class BootstrapSmokeTests
             Params = new Dictionary<string, object?> { ["url"] = "https://example.com" }
         };
 
-        var json = JsonSerializer.Serialize(request, new JsonSerializerOptions { WriteIndented = false });
+        var json = JsonSerializer.Serialize(request, CompactJsonOptions);
         Assert.IsTrue(json.Contains("\"kind\":\"request\""));
     }
 

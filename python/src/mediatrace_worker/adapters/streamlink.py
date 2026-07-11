@@ -19,14 +19,16 @@ from streamlink.stream.stream import Stream
 
 from mediatrace_worker.adapters.base import AdapterError, BaseAnalyzerAdapter, MediaCandidate
 from mediatrace_worker.analyzers.contracts import AnalyzerContext, AnalyzerEvidence
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy, NetworkTargetRejected
 
 
 class StreamlinkAdapter(BaseAnalyzerAdapter):
     adapter_id = "streamlink"
     host_patterns: tuple[str, ...] = ()
 
-    def __init__(self) -> None:
+    def __init__(self, policy: NetworkTargetPolicy) -> None:
         super().__init__()
+        self._policy = policy
         self._capabilities = frozenset({"hls", "streams", "live"})
 
     def _normalize_streams(
@@ -73,6 +75,31 @@ class StreamlinkAdapter(BaseAnalyzerAdapter):
         self,
         context: AnalyzerContext,
     ) -> AsyncIterator[AnalyzerEvidence]:
+        # streamlink performs its own internal HTTP requests that this validation
+        # cannot mediate per-request; this is the one interceptable request (the
+        # top-level page URL streamlink is launched against).
+        try:
+            await self._policy.validate_url(str(context.pageUrl))
+        except NetworkTargetRejected as exc:
+            yield self.error_to_evidence(
+                AdapterError(
+                    engine=self.adapter_id,
+                    errorType="NetworkTargetRejected",
+                    message=str(exc)[:500],
+                )
+            )
+            return
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            # A DNS resolution failure (socket.gaierror) or other transport error
+            # inside validate_url isn't a NetworkTargetRejected - without this fallback
+            # it would propagate out of this adapter's per-adapter isolation, matching
+            # the same broad-except pattern hls.py/dash.py/static_html.py already use
+            # around their own policy-mediated fetch calls.
+            yield self.error_to_evidence(self.normalize_error(exc))
+            return
+
         try:
             # streamlink's package __init__ imports Streamlink from streamlink.session
             # without listing it in __all__; this is still the real public session class.

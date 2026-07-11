@@ -120,7 +120,7 @@ public sealed class QueueViewModelTests : IAsyncDisposable
         Assert.IsNull(vm.DiagnosticsStatusMessage);
     }
 
-    private async Task<string> SeedAnalysisPlanAsync(Repos repos, string now)
+    private static async Task<string> SeedAnalysisPlanAsync(Repos repos, string now)
     {
         string analysisJobId = AnalysisJobId.New().ToString();
         await repos.AnalysisJobs.InsertAsync(new AnalysisJobRow

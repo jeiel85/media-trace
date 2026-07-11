@@ -48,11 +48,15 @@ class BrowserManager:
                 headless=not self.headed,
                 args=args,
                 env=self.browser_env or None,
+                chromium_sandbox=True,
             )
             # chromium_sandbox is a launch()-time option, not a new_context() option
-            # (Browser.new_context() has no such parameter); the sandbox is already
-            # guaranteed here because FORBIDDEN_CHROMIUM_ARGUMENTS blocks --no-sandbox
-            # from ever reaching launch()'s args above.
+            # (Browser.new_context() has no such parameter). Playwright's own default
+            # for chromium_sandbox is False, which makes it auto-inject --no-sandbox
+            # into the real Chromium invocation, so the sandbox must be requested
+            # explicitly above; FORBIDDEN_CHROMIUM_ARGUMENTS only rejects --no-sandbox
+            # if a caller tries to pass it via extra_chromium_args and has no effect on
+            # Playwright's internally-injected default arguments.
             self._context = await self._browser.new_context(
                 accept_downloads=False,
                 ignore_https_errors=False,

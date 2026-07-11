@@ -14,6 +14,7 @@ from mediatrace_worker.downloaders.base import (
     DownloadEngineError,
     ProgressRateLimiter,
 )
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy, NetworkTargetRejected
 from mediatrace_worker.security.redaction import redact_url
 
 # Keyword sniffing on yt-dlp's (never-surfaced) exception text only, purely to route
@@ -27,8 +28,8 @@ _EXPIRED_MARKERS: tuple[str, ...] = ("401", "403", "410", "expired", "unauthoriz
 class YtDlpDownloadEngine(BaseDownloadEngine):
     engine_id = "YtDlp"
 
-    def __init__(self) -> None:
-        pass
+    def __init__(self, policy: NetworkTargetPolicy) -> None:
+        self._policy = policy
 
     def _build_options(self, context: DownloadContext) -> dict[str, Any]:
         options: dict[str, Any] = {
@@ -86,6 +87,18 @@ class YtDlpDownloadEngine(BaseDownloadEngine):
     async def execute(self, context: DownloadContext) -> AsyncIterator[AnalyzerEvidence]:
         if context.format_selector is None:
             raise DownloadEngineError("DL-001", "format_selector is required for YtDlp engine")
+
+        # yt-dlp performs its own internal HTTP requests that this validation cannot
+        # mediate per-request; this is the one interceptable request (the top-level
+        # URL yt-dlp is launched against).
+        try:
+            await self._policy.validate_url(context.url)
+        except NetworkTargetRejected as exc:
+            raise DownloadEngineError(
+                "DL-001",
+                f"network target rejected for {redact_url(context.url)}: {exc}",
+                is_retryable=False,
+            ) from exc
 
         options = self._build_options(context)
         loop = asyncio.get_running_loop()

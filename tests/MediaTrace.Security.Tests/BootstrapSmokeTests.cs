@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using MediaTrace.Domain.ValueObjects;
@@ -275,7 +276,7 @@ public sealed class PathSanitizerTests
         string result = PathSanitizer.ComputeSafePath(baseDir, "sub/file.txt");
 
         Assert.IsTrue(Path.IsPathRooted(result));
-        Assert.IsTrue(result.StartsWith(baseDir));
+        Assert.IsTrue(result.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase));
     }
 
     [TestMethod]
@@ -298,11 +299,75 @@ public sealed class ProcessTreeGuardTests
         guard.Dispose();
     }
 
+    // The original version of this test passed Environment.ProcessId (a raw PID, an
+    // int) into AssignProcess's IntPtr processHandle parameter - AssignProcessToJobObject
+    // needs an actual open HANDLE with PROCESS_SET_QUOTA/PROCESS_TERMINATE rights, not a
+    // PID reinterpreted as a handle. That call fails in virtually all real runs, but the
+    // bool return value was discarded, so the test stayed green regardless of whether
+    // assignment actually worked. This uses a real child process's handle and asserts
+    // the return value is actually true.
     [TestMethod]
-    public void AssignProcess_CurrentProcess_DoesNotThrow()
+    public void AssignProcess_RealChildProcessHandle_ReturnsTrue()
     {
         using var guard = new ProcessTreeGuard($"mt_test_job_{Guid.NewGuid():N}");
-        guard.AssignProcess(Environment.ProcessId);
+
+        using var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = "ping.exe",
+            Arguments = "-t 127.0.0.1",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        }) ?? throw new InvalidOperationException("Process.Start returned null");
+
+        try
+        {
+            bool assigned = guard.AssignProcess(process.Handle);
+            Assert.IsTrue(assigned, "AssignProcessToJobObject must succeed for a real, freshly-started process handle.");
+        }
+        finally
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+    }
+
+    /// <summary>
+    /// MT-142's actual containment guarantee: WorkerSupervisor.Dispose disposes its
+    /// ProcessTreeGuard, and per JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE semantics that must
+    /// terminate every process still assigned to the job - not merely that AssignProcess
+    /// returns without throwing. No prior test proved a real process actually dies when
+    /// the job handle is closed.
+    /// </summary>
+    [TestMethod]
+    public async Task Dispose_WithAssignedProcess_TerminatesProcess()
+    {
+        using var guard = new ProcessTreeGuard($"mt_test_job_{Guid.NewGuid():N}");
+
+        using var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = "ping.exe",
+            Arguments = "-t 127.0.0.1",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        }) ?? throw new InvalidOperationException("Process.Start returned null");
+
+        try
+        {
+            bool assigned = guard.AssignProcess(process.Handle);
+            Assert.IsTrue(assigned, "AssignProcessToJobObject must succeed before the containment guarantee can be tested.");
+            Assert.IsFalse(process.HasExited, "process must still be alive before disposing the guard.");
+
+            guard.Dispose();
+
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.IsTrue(process.HasExited,
+                "JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE must terminate the assigned process when the guard disposes the job handle.");
+        }
+        finally
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
     }
 }
 

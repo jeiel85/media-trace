@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from mediatrace_worker.security.network_policy import NetworkTargetPolicy
 
 
 class FirstPartyAdapter(Protocol):
@@ -50,8 +53,8 @@ class AdapterRegistry:
         return matches
 
 
-def create_default_registry() -> AdapterRegistry:
+def create_default_registry(policy: NetworkTargetPolicy) -> AdapterRegistry:
     from mediatrace_worker.adapters.streamlink import StreamlinkAdapter
     from mediatrace_worker.adapters.ytdlp import YtDlpAdapter
 
-    return AdapterRegistry.create([YtDlpAdapter(), StreamlinkAdapter()])
+    return AdapterRegistry.create([YtDlpAdapter(policy), StreamlinkAdapter(policy)])

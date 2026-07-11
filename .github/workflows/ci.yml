@@ -68,5 +68,5 @@ jobs:
       - name: pip-audit
         working-directory: python
         run: |
-          uv sync --frozen --group test --group quality --group compliance --no-install-project
+          uv sync --frozen --group test --group quality --group compliance --group packaging --no-install-project
           uv run --no-sync pip-audit --strict

@@ -221,6 +221,18 @@ if analysis_schema["$defs"]["stageRun"]["properties"]["analyzer"]["enum"] != enu
     fail("analysis stage enum differs from canonical registry")
 if download_schema["properties"]["engine"]["enum"] != enums["downloadEngines"]:
     fail("download engine enum differs from canonical registry")
+if analysis_schema["$defs"]["format"]["properties"]["trackKind"]["enum"] != enums[
+    "mediaTrackKinds"
+]:
+    fail("media track kind enum differs from canonical registry")
+if download_schema["$defs"]["track"]["properties"]["trackKind"]["enum"] != enums[
+    "downloadTrackKinds"
+]:
+    fail("download track kind enum differs from canonical registry")
+if analysis_schema["properties"]["protectionStatus"]["enum"] != enums[
+    "protectionStatuses"
+]:
+    fail("protection status enum differs from canonical registry")
 if "freshSourcePolicy" not in download_schema["required"]:
     fail("freshSourcePolicy is not mandatory")
 worker_execution_schema = json.loads(

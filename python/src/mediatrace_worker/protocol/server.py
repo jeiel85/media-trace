@@ -392,7 +392,7 @@ class ProtocolServer:
     def _build_orchestrator(
         self, client: httpx.AsyncClient, policy: NetworkTargetPolicy, limits: WorkerLimits
     ) -> AnalysisOrchestrator:
-        registry = create_default_registry()
+        registry = create_default_registry(policy)
         extractor_chain = build_extractor_chain(registry)
         tool_versions = installed_versions()
         return AnalysisOrchestrator(
@@ -475,17 +475,23 @@ class ProtocolServer:
         )
 
     def _select_download_engine(self, engine: str, context: DownloadContext) -> BaseDownloadEngine:
+        # Every engine gets the same re-resolve-before-use policy check on the download's
+        # own top-level URL (38-private-v1-security-baseline.md section 3, item 6), scoped
+        # to that URL's own host - it was already approved once during analysis, but a
+        # download is a distinct, later network operation and DNS-rebinding protection
+        # requires re-validating rather than trusting the earlier analysis-time check.
+        host = (urlsplit(context.url).hostname or "").casefold()
+        policy = NetworkTargetPolicy(approved_hosts=frozenset({host}))
         if engine == "Httpx":
             client = self._ensure_http_client()
-            host = (urlsplit(context.url).hostname or "").casefold()
-            policy = NetworkTargetPolicy(approved_hosts=frozenset({host}))
             return HttpxDownloadEngine(client, policy)
         if engine == "YtDlp":
-            return YtDlpDownloadEngine()
+            return YtDlpDownloadEngine(policy)
         if engine == "Streamlink":
-            return StreamlinkDownloadEngine()
+            return StreamlinkDownloadEngine(policy)
         if engine == "Ffmpeg":
-            return FfmpegDownloadEngine()
+            client = self._ensure_http_client()
+            return FfmpegDownloadEngine(client, policy, WorkerLimits())
         raise DownloadEngineError("DL-001", f"unknown download engine: {engine}")
 
     def _build_download_context(

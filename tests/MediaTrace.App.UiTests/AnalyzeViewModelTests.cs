@@ -34,7 +34,7 @@ public sealed class AnalyzeViewModelTests
     /// checked object instead of hand-written JSON so a missing/misspelled required
     /// field fails to compile instead of failing at test-run time.
     /// </summary>
-    private static IDictionary<string, object?> ToPayload<T>(T value)
+    private static Dictionary<string, object?> ToPayload<T>(T value)
     {
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(value, PayloadJsonOptions);
         return JsonSerializer.Deserialize<Dictionary<string, object?>>(json, PayloadJsonOptions)!;
@@ -379,7 +379,7 @@ public sealed class AnalyzeViewModelTests
             for (int i = 0; i < 200; i++)
             {
                 IReadOnlyList<DownloadJobRow> jobs = await jobRepository.GetAllAsync(limit: 10, offset: 0, CancellationToken.None);
-                job = jobs.FirstOrDefault();
+                job = jobs.Count > 0 ? jobs[0] : null;
                 if (job is { State: "Completed" or "Failed" or "Cancelled" })
                     break;
                 await Task.Delay(100);

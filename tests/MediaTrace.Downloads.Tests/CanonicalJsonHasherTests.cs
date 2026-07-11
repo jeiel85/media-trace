@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using MediaTrace.Contracts;
 using MediaTrace.Downloads;
@@ -37,7 +38,7 @@ public sealed class CanonicalJsonHasherTests
             },
             ToolVersions = toolVersions ?? new Dictionary<string, string> { ["app"] = "0.1.0", ["ffprobe"] = "8.1.2" },
             FreshSourcePolicy = new FreshSourcePolicy { ResolveBeforeAttempt = false, RefreshWhenExpiresWithinSeconds = 120 },
-            CreatedAtUtc = DateTimeOffset.Parse("2026-07-10T00:00:02Z"),
+            CreatedAtUtc = DateTimeOffset.Parse("2026-07-10T00:00:02Z", CultureInfo.InvariantCulture),
             PlanHash = planHash,
         };
 

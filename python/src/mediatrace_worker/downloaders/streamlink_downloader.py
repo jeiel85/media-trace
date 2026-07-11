@@ -14,6 +14,7 @@ from mediatrace_worker.downloaders.base import (
     DownloadEngineError,
     ProgressRateLimiter,
 )
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy, NetworkTargetRejected
 from mediatrace_worker.security.redaction import redact_url, redact_value
 
 # Matches tooling/process_runner.py's _READ_CHUNK_BYTES convention.
@@ -43,13 +44,24 @@ class StreamlinkDownloadEngine(BaseDownloadEngine):
 
     engine_id = "Streamlink"
 
-    def __init__(self) -> None:
-        pass
+    def __init__(self, policy: NetworkTargetPolicy) -> None:
+        self._policy = policy
 
     async def execute(self, context: DownloadContext) -> AsyncIterator[AnalyzerEvidence]:
         quality = context.format_selector or "best"
         output_handle: BinaryIO | None = None
         stream_io: StreamIO | None = None
+        # streamlink performs its own internal HTTP requests that this validation cannot
+        # mediate per-request; this is the one interceptable request (the top-level URL
+        # streamlink is launched against).
+        try:
+            await self._policy.validate_url(context.url)
+        except NetworkTargetRejected as exc:
+            raise DownloadEngineError(
+                "DL-001",
+                f"network target rejected for {redact_url(context.url)}: {exc}",
+                is_retryable=False,
+            ) from exc
         try:
             # streamlink's package __init__ imports Streamlink from streamlink.session
             # without listing it in __all__; this is still the real public session class

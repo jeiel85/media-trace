@@ -7,14 +7,29 @@ from unittest.mock import patch
 import pytest
 from yt_dlp.utils import DownloadError
 
+import mediatrace_worker.security.network_policy as network_policy_module
 from mediatrace_worker.downloaders.base import (
     DownloadContext,
     DownloadEngineError,
     ProgressRateLimiter,
 )
 from mediatrace_worker.downloaders.ytdlp_downloader import YtDlpDownloadEngine
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy
 
 PAGE_URL = "https://example.com/watch?v=secret-token-abc123"
+
+
+def _resolve_public(_host: str, _port: int) -> tuple[str, ...]:
+    return ("93.184.216.34",)
+
+
+@pytest.fixture(autouse=True)
+def _approved_dns(monkeypatch: pytest.MonkeyPatch) -> None:  # pyright: ignore[reportUnusedFunction]
+    monkeypatch.setattr(network_policy_module, "_resolve_addresses", _resolve_public)
+
+
+def _policy(*hosts: str) -> NetworkTargetPolicy:
+    return NetworkTargetPolicy(approved_hosts=frozenset(hosts))
 
 
 def _make_context(
@@ -61,7 +76,7 @@ class _StubYoutubeDL:
 
 class TestBuildOptions:
     def test_format_outtmpl_and_headers_are_wired(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path, headers={"Authorization": "Bearer secret"})
 
         options = engine._build_options(context)  # pyright: ignore[reportPrivateUsage]
@@ -74,7 +89,7 @@ class TestBuildOptions:
         assert options["quiet"] is True
 
     def test_empty_headers_are_omitted(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path, headers={})
 
         options = engine._build_options(context)  # pyright: ignore[reportPrivateUsage]
@@ -85,7 +100,7 @@ class TestBuildOptions:
 class TestMissingFormatSelector:
     @pytest.mark.asyncio()
     async def test_none_format_selector_raises_dl_001(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path, format_selector=None)
 
         with pytest.raises(DownloadEngineError) as exc_info:
@@ -101,7 +116,7 @@ class TestExecuteHappyPath:
     async def test_progress_hooks_bridge_to_progress_evidence_then_completed(
         self, tmp_path: Path
     ) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path)
 
         class RecordingYoutubeDL(_StubYoutubeDL):
@@ -167,7 +182,7 @@ class TestExecuteHappyPath:
         # 10 Hz". yt-dlp's real progress hook fires far more often than that on a fast
         # connection; these hooks fire with no real delay between them, so at most one
         # progress tick should survive the rate limiter.
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path)
 
         class RapidYoutubeDL(_StubYoutubeDL):
@@ -198,7 +213,7 @@ class TestExecuteHappyPath:
 
     @pytest.mark.asyncio()
     async def test_total_bytes_falls_back_to_estimate(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path)
 
         class EstimateYoutubeDL(_StubYoutubeDL):
@@ -232,7 +247,7 @@ class TestExecuteHappyPath:
 class TestExecuteErrors:
     @pytest.mark.asyncio()
     async def test_download_error_maps_to_ext_001(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path)
 
         class RecoverableFailureYoutubeDL(_StubYoutubeDL):
@@ -257,7 +272,7 @@ class TestExecuteErrors:
 
     @pytest.mark.asyncio()
     async def test_download_error_with_expiry_language_maps_to_dl_003(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path)
 
         class ExpiredYoutubeDL(_StubYoutubeDL):
@@ -279,7 +294,7 @@ class TestExecuteErrors:
 
     @pytest.mark.asyncio()
     async def test_generic_exception_maps_to_dl_001(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path)
 
         class BrokenYoutubeDL(_StubYoutubeDL):
@@ -300,7 +315,7 @@ class TestExecuteErrors:
 
     @pytest.mark.asyncio()
     async def test_missing_output_file_after_success_raises_dl_001(self, tmp_path: Path) -> None:
-        engine = YtDlpDownloadEngine()
+        engine = YtDlpDownloadEngine(_policy("example.com"))
         context = _make_context(tmp_path)
 
         class NoOutputYoutubeDL(_StubYoutubeDL):

@@ -13,15 +13,17 @@ _FORBIDDEN_PROTOCOLS = frozenset(
 
 def validate_manifest_reference(reference: str, *, allow_local_file: bool = False) -> str:
     scheme = urlsplit(reference).scheme.casefold()
+    # A scheme-less reference ("//host/path", a bare relative path, ...) must never
+    # silently pass through: both checks below are guarded on `scheme` being truthy,
+    # so without this explicit rejection an empty scheme would skip the forbidden- and
+    # unsupported-protocol checks entirely rather than being validated against them.
+    if not scheme:
+        raise ValueError("manifest reference must include an explicit protocol scheme")
     if scheme in _FORBIDDEN_PROTOCOLS:
         raise ValueError(f"forbidden media protocol: {scheme}")
     if scheme == "file" and not allow_local_file:
         raise ValueError("remote manifests may not reference local files")
-    if (
-        scheme
-        and scheme not in _ALLOWED_REMOTE_PROTOCOLS
-        and not (allow_local_file and scheme == "file")
-    ):
+    if scheme not in _ALLOWED_REMOTE_PROTOCOLS and not (allow_local_file and scheme == "file"):
         raise ValueError(f"unsupported media protocol: {scheme}")
     return scheme
 

@@ -92,7 +92,7 @@ public sealed class RetentionCleanupServiceTests : IAsyncDisposable
         Assert.IsNotNull(await repos.Jobs.GetByIdAsync(new DownloadJobId(Guid.Parse(oldCompletedId))));
     }
 
-    private async Task<string> SeedAnalysisPlanAsync(Repos repos, string now)
+    private static async Task<string> SeedAnalysisPlanAsync(Repos repos, string now)
     {
         string analysisJobId = AnalysisJobId.New().ToString();
         await repos.AnalysisJobs.InsertAsync(new AnalysisJobRow
@@ -139,7 +139,7 @@ public sealed class RetentionCleanupServiceTests : IAsyncDisposable
         return planId;
     }
 
-    private async Task<string> SeedDownloadJobAsync(Repos repos, string planId, string state, DateTimeOffset completedAtUtc)
+    private static async Task<string> SeedDownloadJobAsync(Repos repos, string planId, string state, DateTimeOffset completedAtUtc)
     {
         string jobId = DownloadJobId.New().ToString();
         string nowText = DateTimeOffset.UtcNow.ToString("O");

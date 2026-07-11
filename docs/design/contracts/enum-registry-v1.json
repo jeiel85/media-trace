@@ -15,7 +15,12 @@
     "Streamlink",
     "Ffmpeg"
   ],
-  "trackKinds": [
+  "mediaTrackKinds": [
+    "Muxed",
+    "Video",
+    "Audio"
+  ],
+  "downloadTrackKinds": [
     "Muxed",
     "Video",
     "Audio",

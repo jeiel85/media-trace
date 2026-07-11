@@ -4,6 +4,7 @@ import inspect
 
 from mediatrace_worker.adapters import registry as registry_module
 from mediatrace_worker.adapters.registry import create_default_registry
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy
 
 # MT-112 (15-implementation-backlog.md): "Disable external plugin discovery and
 # dynamic installation". Mirrors core/self_test.py's _yt_dlp_plugin_inventory idiom -
@@ -34,8 +35,8 @@ class TestNoDynamicDiscovery:
 
 class TestDeterministicRegistry:
     def test_create_default_registry_twice_yields_identical_adapter_ids(self) -> None:
-        first = create_default_registry()
-        second = create_default_registry()
+        first = create_default_registry(NetworkTargetPolicy())
+        second = create_default_registry(NetworkTargetPolicy())
 
         first_ids = tuple(adapter.adapter_id for adapter in first.adapters)
         second_ids = tuple(adapter.adapter_id for adapter in second.adapters)

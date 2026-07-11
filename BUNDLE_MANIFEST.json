@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "designRevision": "4.0",
   "securityProfile": "private-v1-hardened",
-  "generatedAtUtc": "2026-07-11T05:50:42.614Z",
+  "generatedAtUtc": "2026-07-11T06:44:17.964Z",
   "files": [
     {
       "path": ".editorconfig",
@@ -11,8 +11,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "size": 2037,
-      "sha256": "d3ff625c8aaa81cce7b82622503abbaef38f67569633cf0af4e71f1775874d70"
+      "size": 2127,
+      "sha256": "a3b7b10186b179a727bf31a963b8cbf47c80931e671678a63fe7792029da5a63"
     },
     {
       "path": ".gitignore",
@@ -411,8 +411,8 @@
     },
     {
       "path": "contracts/enum-registry-v1.json",
-      "size": 601,
-      "sha256": "922e61f443263e50b97046546b749e5545ffe896abadffb144994fd59167d4a5"
+      "size": 675,
+      "sha256": "2175ab8043181cc3cd4a78098e12ddc19bdb0c3da1e6b7f83682a0599e8d4a5e"
     },
     {
       "path": "contracts/site-rule.example.json",
@@ -881,8 +881,8 @@
     },
     {
       "path": "docs/design/contracts/enum-registry-v1.json",
-      "size": 601,
-      "sha256": "922e61f443263e50b97046546b749e5545ffe896abadffb144994fd59167d4a5"
+      "size": 675,
+      "sha256": "2175ab8043181cc3cd4a78098e12ddc19bdb0c3da1e6b7f83682a0599e8d4a5e"
     },
     {
       "path": "docs/design/contracts/site-rule.example.json",
@@ -1051,18 +1051,18 @@
     },
     {
       "path": "python/src/mediatrace_worker/adapters/registry.py",
-      "size": 2079,
-      "sha256": "cfa9ca41f1bfdfe4d2f5d5051448b7c1d114d28909cfd971eec00c85d017de65"
+      "size": 2233,
+      "sha256": "0d0861caf9d5b47647c1696eaee70a089e31622e51c902829550b88fed7707e5"
     },
     {
       "path": "python/src/mediatrace_worker/adapters/streamlink.py",
-      "size": 5022,
-      "sha256": "4e2f1827d4228700fc1558ad8b4c22f624e6bd07451ec88e8eea4a936d5b3e70"
+      "size": 6374,
+      "sha256": "ee670f001ac4e568c153c089b888430cc967c582d8cd0393395b25ed2020ad6e"
     },
     {
       "path": "python/src/mediatrace_worker/adapters/ytdlp.py",
-      "size": 8281,
-      "sha256": "dfbd7e9b22879f56d68f47c70781cb399a62b798592799f6ec6e641fd1577096"
+      "size": 9778,
+      "sha256": "75597c318d79b7789ff37ceea6133fcfa18ffc0d5d8421f62b533c6a5e84c7fb"
     },
     {
       "path": "python/src/mediatrace_worker/analyzers/__init__.py",
@@ -1146,8 +1146,8 @@
     },
     {
       "path": "python/src/mediatrace_worker/browser/manager.py",
-      "size": 3387,
-      "sha256": "f24ce972e2ce99a6244adcca576992baaecb6f066dba91534bb9b7002a54ab99"
+      "size": 3793,
+      "sha256": "25d2b426c94233917fd8b3aa5e4975b5a47de322d0dcf1906e5a8284c73e4878"
     },
     {
       "path": "python/src/mediatrace_worker/browser/media.py",
@@ -1216,8 +1216,8 @@
     },
     {
       "path": "python/src/mediatrace_worker/downloaders/ffmpeg_engine.py",
-      "size": 5848,
-      "sha256": "5b6b3173d32e8d638eb9b38331508780fe80c641dafbe34f120b059247317f05"
+      "size": 9817,
+      "sha256": "6b7036cfd3e3ef0e9f1e023eb80e8cc4add41c238a8f76a143c89d71a9553fac"
     },
     {
       "path": "python/src/mediatrace_worker/downloaders/ffprobe_validate.py",
@@ -1231,13 +1231,13 @@
     },
     {
       "path": "python/src/mediatrace_worker/downloaders/streamlink_downloader.py",
-      "size": 5488,
-      "sha256": "5276c1682285c3374c19e645d122f0cf39c475537eaa2634fa707ed4b2a1af9a"
+      "size": 6171,
+      "sha256": "a6cb35655b79c9335126780145687895cc95fadad28b06fb465d36a1718c9c54"
     },
     {
       "path": "python/src/mediatrace_worker/downloaders/ytdlp_downloader.py",
-      "size": 5915,
-      "sha256": "d477d38b9d7a8e4808a53371cb600b4590f2ca65b9e7768a782301e723bd03b9"
+      "size": 6591,
+      "sha256": "76974637b3892e05840748ffa71f36010619fdcadf4432015e99ab9f687f2cac"
     },
     {
       "path": "python/src/mediatrace_worker/http/__init__.py",
@@ -1281,8 +1281,8 @@
     },
     {
       "path": "python/src/mediatrace_worker/protocol/server.py",
-      "size": 27620,
-      "sha256": "b06b96e08450cbb5022bb620fc7e0fbdd82b82362ab2d910daf07a0bb6bdea4a"
+      "size": 28150,
+      "sha256": "96c24c554e035b644fa7738a9af0425d55d58a59e37f38241eb1cff7518758d9"
     },
     {
       "path": "python/src/mediatrace_worker/rules/__init__.py",
@@ -1321,8 +1321,8 @@
     },
     {
       "path": "python/src/mediatrace_worker/tooling/ffmpeg_policy.py",
-      "size": 2105,
-      "sha256": "035610721a017f4dd9090a290e215e5955223c9a86446ace9082cb8c4181fb14"
+      "size": 2510,
+      "sha256": "b667cac01688c0fa2428708095aa3ca7aa72a44c3d454611760380e0421ca5b0"
     },
     {
       "path": "python/src/mediatrace_worker/tooling/process_runner.py",
@@ -1336,18 +1336,18 @@
     },
     {
       "path": "python/tests/test_adapter_conformance.py",
-      "size": 7541,
-      "sha256": "aa7e1770d1a40fa3fcb16b10c0b5091de66f92f1d79248dd5f99e80c7a6c3c08"
+      "size": 7604,
+      "sha256": "364d797dbab39532307028e1b3c145a6717aa700931775353a6c1c9d8f0f1838"
     },
     {
       "path": "python/tests/test_adapter_registry_boundary.py",
-      "size": 1708,
-      "sha256": "9b3ac454b12ff4fb1d4f86287d415abd9362b4e73f2d1791f4117ce1cc10159e"
+      "size": 1824,
+      "sha256": "468ef7abdbec2b201fae160b3a4502ce2b369340dc23d4526afda5a188865c17"
     },
     {
       "path": "python/tests/test_adapters.py",
-      "size": 14712,
-      "sha256": "ee78bd081f9cc453d788e4d67dd36addbe86d2a00317e2f8e086f7dcb7c7929d"
+      "size": 17523,
+      "sha256": "3943fdd779b2c9752ec2ed8bf30d661917588d7ac31eb8489441f184007aff65"
     },
     {
       "path": "python/tests/test_analyzers.py",
@@ -1361,8 +1361,8 @@
     },
     {
       "path": "python/tests/test_browser_manager.py",
-      "size": 3304,
-      "sha256": "8e0a4ba71727b53818f989666cda2b2f5b6d3337e39ad4139f2a5e24aa7e45a7"
+      "size": 7154,
+      "sha256": "ae4cc29e75253122f206016c556bae3f153f2c38134131374fcb8cd47b98f239"
     },
     {
       "path": "python/tests/test_browser_profile_manager.py",
@@ -1406,8 +1406,8 @@
     },
     {
       "path": "python/tests/test_ffmpeg_engine.py",
-      "size": 8953,
-      "sha256": "e4fcd3f6d5719e34d26777f10dfdcc0802d60c34dde05caefce3c358c067c78b"
+      "size": 16422,
+      "sha256": "7e743379bad197e4a0dcb96992bdbedd7ab2e220a8fdaaad3ea41cca7bed9c94"
     },
     {
       "path": "python/tests/test_ffprobe_validate.py",
@@ -1576,13 +1576,13 @@
     },
     {
       "path": "python/tests/test_streamlink_downloader.py",
-      "size": 11974,
-      "sha256": "8d84614756ac21d3908691e9c12a6965f12d45843a6cf1949d57005847d67b9c"
+      "size": 12589,
+      "sha256": "650296e2511165d6aab89cb61c43afeb78978e075a59c86ae5481355c2ddf536"
     },
     {
       "path": "python/tests/test_ytdlp_downloader.py",
-      "size": 12057,
-      "sha256": "51888fb82b3f35f1a9a5bd34971e5c7012cafc97af361668d555f80c273a76f0"
+      "size": 13196,
+      "sha256": "e32fbd13a7bf33fdfc5d8b06d76ab8c70091e707d9c33c07b6ff5e5e496cd3fe"
     },
     {
       "path": "python/uv.lock",
@@ -1646,8 +1646,8 @@
     },
     {
       "path": "scripts/validate-design-bundle.py",
-      "size": 18350,
-      "sha256": "5c4058c9e8d2d8238ea0facb1777ae1056320dcafea5ef6da33c74163e4dfbf2"
+      "size": 18869,
+      "sha256": "deebb29aa66803c16286f450a18e2674720b0551386cd898f578eb267f95305e"
     },
     {
       "path": "scripts/validate-repository.ps1",
@@ -2311,13 +2311,13 @@
     },
     {
       "path": "tests/Directory.Build.props",
-      "size": 172,
-      "sha256": "6f1c413a407c1bdf3ce8c568f98736f84340a06829245f090c918d6efc21ae31"
+      "size": 294,
+      "sha256": "601cf9d118a3a092d3e3e4a3c7f2914af2fd7b5326d1eef5187493e92718b8dd"
     },
     {
       "path": "tests/MediaTrace.App.UiTests/AnalyzeViewModelTests.cs",
-      "size": 21520,
-      "sha256": "26cc254253c38ddc200b742a87d9be7f9dfb11bb0014886f01a3a085e74fef9d"
+      "size": 21529,
+      "sha256": "c2262fad3cefe3fff41d8aaa7027b5905da82d946b98eb748ff10c95939bf97b"
     },
     {
       "path": "tests/MediaTrace.App.UiTests/BootstrapSmokeTests.cs",
@@ -2331,8 +2331,8 @@
     },
     {
       "path": "tests/MediaTrace.App.UiTests/LibraryViewModelTests.cs",
-      "size": 6322,
-      "sha256": "fa9582722def2dda9f13c5de9903b1efbe9ff677db62043d637c4c076d9fa35c"
+      "size": 6329,
+      "sha256": "f104a899fb49511033e66201833e0760c7197fa21dce6a859bf9a8bbc1b4a467"
     },
     {
       "path": "tests/MediaTrace.App.UiTests/LocalizationParityTests.cs",
@@ -2346,8 +2346,8 @@
     },
     {
       "path": "tests/MediaTrace.App.UiTests/QueueViewModelTests.cs",
-      "size": 7829,
-      "sha256": "e784e4e5f52d47073e9a1500acf19dda16575e0a3c156b9dacb157bf9a0ad568"
+      "size": 7836,
+      "sha256": "3bdba2aa582247055a375922c185a831bde2d22aaa9f7e0b4e59914b735c50f8"
     },
     {
       "path": "tests/MediaTrace.App.UiTests/RulesViewModelTests.cs",
@@ -2391,8 +2391,8 @@
     },
     {
       "path": "tests/MediaTrace.Contracts.Tests/BootstrapSmokeTests.cs",
-      "size": 8072,
-      "sha256": "b3be228f366c05507ec2e32321c1a6c045cb637610aa1a44405c890e4ff98815"
+      "size": 8144,
+      "sha256": "5fd735b88f08f68d00d29b33868748e06c773f8c8a56e4dced243daf5477aa2e"
     },
     {
       "path": "tests/MediaTrace.Contracts.Tests/MediaTrace.Contracts.Tests.csproj",
@@ -2426,23 +2426,23 @@
     },
     {
       "path": "tests/MediaTrace.Downloads.Tests/CanonicalJsonHasherTests.cs",
-      "size": 3651,
-      "sha256": "e0c17e2aab80cc1f85d35b1f693486c6d0cadef0a0ea15a84a4181fd71537b3b"
+      "size": 3709,
+      "sha256": "46fce906eeca517fd6b0f31824b8d44583381c807f61460da89c20e4279ec4b6"
     },
     {
       "path": "tests/MediaTrace.Downloads.Tests/Diagnostics/DiagnosticPackageBuilderTests.cs",
-      "size": 13762,
-      "sha256": "d2761d0f06eb6e9db3a3694c7f78074c098fc8f9fdccab29e333d6d38f1bd8c6"
+      "size": 13769,
+      "sha256": "5d29811242a37f6a5cdfb54c261e71c47dc43520e6a0be035862cc5e73b2be13"
     },
     {
       "path": "tests/MediaTrace.Downloads.Tests/Diagnostics/RedactionCanaryScannerTests.cs",
-      "size": 5596,
-      "sha256": "46f7a5d373bcb82dc49038c08a46c0240dd918db92a8ee6a264498d3734bb60f"
+      "size": 5670,
+      "sha256": "fa096aff35b9d8eaf0e296501e9be8240bc4155c3b6ab5c0dd087c089a8c8a0a"
     },
     {
       "path": "tests/MediaTrace.Downloads.Tests/Diagnostics/RetentionCleanupServiceTests.cs",
-      "size": 8436,
-      "sha256": "2e1dba81722b164081cd6ee59370d4ee225673cddc5842c0aaab0846b338cb88"
+      "size": 8450,
+      "sha256": "08837a1d1954c3c1189224481cc6fbdd6b0f1435e8b17ee82655a1534301c8ae"
     },
     {
       "path": "tests/MediaTrace.Downloads.Tests/DownloadExecutionServiceIntegrationTests.cs",
@@ -2491,8 +2491,8 @@
     },
     {
       "path": "tests/MediaTrace.FixtureServer/FixtureGenerator.cs",
-      "size": 3660,
-      "sha256": "af21788d31439e7d7304608eb9d944dcd7b42bbca3d7209ac221dafda5592f87"
+      "size": 4952,
+      "sha256": "2c048f5e88fe3627710a30dd11f581ee21ed60269778e3bc9975d19e01a524f6"
     },
     {
       "path": "tests/MediaTrace.FixtureServer/FixturePaths.cs",
@@ -2546,8 +2546,8 @@
     },
     {
       "path": "tests/MediaTrace.Persistence.Tests/QueuePersistenceTests.cs",
-      "size": 14043,
-      "sha256": "c6e17a8e092fd055285d7d83d2eac1258df3102ad6d2949b9ffbc5144624a5ac"
+      "size": 14064,
+      "sha256": "a1aaefdc939f1be677530300b8b8a8c49d867c62c6f01cc87720df586db2653c"
     },
     {
       "path": "tests/MediaTrace.Persistence.Tests/SiteRuleRepositoryTests.cs",
@@ -2596,8 +2596,8 @@
     },
     {
       "path": "tests/MediaTrace.Security.Tests/BootstrapSmokeTests.cs",
-      "size": 10608,
-      "sha256": "fc89f008303d45033696e0e320b441337ca648cfe09f1201b59a27b3d5c09c1e"
+      "size": 13882,
+      "sha256": "13e9ceaed208113be1954d62b448f163c66ca4907cd76a7cf886acd40840535d"
     },
     {
       "path": "tests/MediaTrace.Security.Tests/LeaseManagerTests.cs",

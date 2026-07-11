@@ -6,14 +6,29 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+import mediatrace_worker.security.network_policy as network_policy_module
 from mediatrace_worker.downloaders.base import (
     DownloadContext,
     DownloadEngineError,
     ProgressRateLimiter,
 )
 from mediatrace_worker.downloaders.streamlink_downloader import StreamlinkDownloadEngine
+from mediatrace_worker.security.network_policy import NetworkTargetPolicy
 
 _PATCH_TARGET = "mediatrace_worker.downloaders.streamlink_downloader.streamlink.Streamlink"
+
+
+def _resolve_public(_host: str, _port: int) -> tuple[str, ...]:
+    return ("93.184.216.34",)
+
+
+@pytest.fixture(autouse=True)
+def _approved_dns(monkeypatch: pytest.MonkeyPatch) -> None:  # pyright: ignore[reportUnusedFunction]
+    monkeypatch.setattr(network_policy_module, "_resolve_addresses", _resolve_public)
+
+
+def _policy(*hosts: str) -> NetworkTargetPolicy:
+    return NetworkTargetPolicy(approved_hosts=frozenset(hosts))
 
 
 class FakeStreamIO:
@@ -74,7 +89,7 @@ def _mock_session(streams: dict[str, FakeStream]) -> MagicMock:
 class TestStreamlinkDownloadEngine:
     @pytest.fixture()
     def engine(self) -> StreamlinkDownloadEngine:
-        return StreamlinkDownloadEngine()
+        return StreamlinkDownloadEngine(_policy("example.com"))
 
     def test_engine_id(self, engine: StreamlinkDownloadEngine) -> None:
         assert engine.engine_id == "Streamlink"
