@@ -9,6 +9,7 @@ _CAPABILITY_MODULES: tuple[tuple[str, str], ...] = (
     ("analyze.static_html", "selectolax"),
     ("analyze.hls", "m3u8"),
     ("analyze.dash", "lxml"),
+    ("analyze.site_rule", "jmespath"),
     ("download.httpx", "httpx"),
 )
 

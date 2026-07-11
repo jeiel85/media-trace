@@ -12,6 +12,9 @@ class FirstPartyAdapter(Protocol):
     @property
     def host_patterns(self) -> tuple[str, ...]: ...
 
+    @property
+    def priority(self) -> int: ...
+
 
 @dataclass(frozen=True, slots=True)
 class AdapterRegistry:
@@ -39,6 +42,11 @@ class AdapterRegistry:
                 if pattern in url:
                     matches.append(adapter)
                     break
+        # FR-090 (01-requirements.md): selection is by host/pattern, capability and
+        # priority - highest priority first. list.sort() is stable, so ties keep the
+        # registry's deterministic casefolded-adapter_id order already reflected in
+        # the order matches were appended above.
+        matches.sort(key=lambda item: item.priority, reverse=True)
         return matches
 
 

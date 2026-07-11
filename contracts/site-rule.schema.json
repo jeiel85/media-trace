@@ -133,6 +133,62 @@
         "maxLength": 500
       }
     },
+    "cssExtractionRules": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "selector",
+          "attribute",
+          "targetField"
+        ],
+        "properties": {
+          "selector": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "attribute": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "targetField": {
+            "enum": [
+              "SourceUrl",
+              "ManifestUrl"
+            ]
+          }
+        }
+      }
+    },
+    "jmesPathExtractionRules": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expression",
+          "targetField"
+        ],
+        "properties": {
+          "expression": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "targetField": {
+            "enum": [
+              "SourceUrl",
+              "ManifestUrl"
+            ]
+          }
+        }
+      }
+    },
     "enabled": {
       "type": "boolean"
     }

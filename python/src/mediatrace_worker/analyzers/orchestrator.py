@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from mediatrace_worker.adapters.base import BaseAnalyzerAdapter, MediaCandidate
-from mediatrace_worker.analyzers.contracts import AnalyzerContext, AnalyzerEvidence
+from mediatrace_worker.analyzers.contracts import Analyzer, AnalyzerContext, AnalyzerEvidence
 from mediatrace_worker.analyzers.fingerprint import build_candidate_groups
 from mediatrace_worker.analyzers.protection_gate import PROTECTION_NONE, assess_protection
 from mediatrace_worker.analyzers.result_builder import (
@@ -45,6 +45,7 @@ class AnalysisOrchestrator:
 
     extractor_chain: list[BaseAnalyzerAdapter]
     static_html_analyzer: BaseAnalyzerAdapter | None
+    declarative_rule_analyzer: Analyzer | None = None
     manifest_analyzers: dict[str, BaseAnalyzerAdapter] = field(
         default_factory=lambda: dict[str, BaseAnalyzerAdapter]()
     )
@@ -77,6 +78,13 @@ class AnalysisOrchestrator:
                 if self.static_html_analyzer is not None:
                     async for item in self._run_stage(
                         self.static_html_analyzer, context, candidates, stage_runs
+                    ):
+                        page_evidence.append(item)
+                        yield item
+
+                if self.declarative_rule_analyzer is not None:
+                    async for item in self._run_stage(
+                        self.declarative_rule_analyzer, context, candidates, stage_runs
                     ):
                         page_evidence.append(item)
                         yield item
@@ -173,11 +181,16 @@ class AnalysisOrchestrator:
 
     async def _run_stage(
         self,
-        analyzer: BaseAnalyzerAdapter,
+        analyzer: Analyzer,
         context: AnalyzerContext,
         candidates: list[MediaCandidate],
         stage_runs: list[StageRun],
     ) -> AsyncIterator[AnalyzerEvidence]:
+        # BaseAnalyzerAdapter subclasses carry adapter_id (their StageRun.analyzer enum
+        # key, see result_builder.analyzer_enum_for); a plain Analyzer (e.g.
+        # DeclarativeRuleAnalyzer) only has .id - falls back to the unrecognized-id
+        # "SiteAdapter" enum value, which is the documented default for that case.
+        analyzer_id = getattr(analyzer, "adapter_id", None) or analyzer.id
         started_at = datetime.now(UTC)
         started_perf = time.perf_counter()
         found_candidate = False
@@ -196,7 +209,7 @@ class AnalysisOrchestrator:
         except asyncio.CancelledError:
             stage_runs.append(
                 StageRun(
-                    analyzer=analyzer_enum_for(analyzer.adapter_id),
+                    analyzer=analyzer_enum_for(analyzer_id),
                     outcome="Cancelled",
                     started_at_utc=started_at,
                     elapsed_ms=int((time.perf_counter() - started_perf) * 1000),
@@ -206,7 +219,7 @@ class AnalysisOrchestrator:
         except Exception as exc:
             stage_runs.append(
                 StageRun(
-                    analyzer=analyzer_enum_for(analyzer.adapter_id),
+                    analyzer=analyzer_enum_for(analyzer_id),
                     outcome="FatalFailure",
                     started_at_utc=started_at,
                     elapsed_ms=int((time.perf_counter() - started_perf) * 1000),
@@ -223,7 +236,7 @@ class AnalysisOrchestrator:
             outcome = "SucceededNoCandidates"
         stage_runs.append(
             StageRun(
-                analyzer=analyzer_enum_for(analyzer.adapter_id),
+                analyzer=analyzer_enum_for(analyzer_id),
                 outcome=outcome,
                 started_at_utc=started_at,
                 elapsed_ms=int((time.perf_counter() - started_perf) * 1000),

@@ -49,6 +49,10 @@ class BaseAnalyzerAdapter(ABC):
     def id(self) -> str:
         return self.adapter_id
 
+    @property
+    def priority(self) -> int:
+        return 0
+
     @abstractmethod
     def analyze(
         self,

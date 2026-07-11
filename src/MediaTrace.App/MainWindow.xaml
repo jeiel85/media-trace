@@ -13,5 +13,8 @@
         <TabItem Header="{DynamicResource Library}">
             <views:LibraryView x:Name="LibraryViewControl" />
         </TabItem>
+        <TabItem Header="{DynamicResource Rules}">
+            <views:RulesView x:Name="RulesViewControl" />
+        </TabItem>
     </TabControl>
 </Window>

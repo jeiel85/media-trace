@@ -1,0 +1,40 @@
+<UserControl x:Class="MediaTrace.App.Views.RulesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Button Grid.Row="0" HorizontalAlignment="Right" MinWidth="80"
+                Content="{DynamicResource ReloadRules}"
+                Command="{Binding ReloadRulesCommand}" />
+
+        <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+
+        <ListView Grid.Row="2" Margin="0,8,0,0" ItemsSource="{Binding Rules}">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="{DynamicResource ColumnRuleId}" DisplayMemberBinding="{Binding Id}" />
+                    <GridViewColumn Header="{DynamicResource ColumnVersion}" DisplayMemberBinding="{Binding Version}" />
+                    <GridViewColumn Header="{DynamicResource ColumnPriority}" DisplayMemberBinding="{Binding Priority}" />
+                    <GridViewColumn Header="{DynamicResource ColumnEnabled}" DisplayMemberBinding="{Binding Enabled}" />
+                    <GridViewColumn Header="{DynamicResource ColumnHostPatterns}" Width="200" DisplayMemberBinding="{Binding HostPatternsDisplay}" />
+                    <GridViewColumn Header="{DynamicResource ColumnValidation}" Width="220" DisplayMemberBinding="{Binding ValidationError}" />
+                    <GridViewColumn Header="{DynamicResource ColumnSourcePath}" Width="280" DisplayMemberBinding="{Binding SourcePath}" />
+                    <GridViewColumn Header="{DynamicResource ColumnActions}">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="{DynamicResource OpenContainingFolder}"
+                                        Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </Grid>
+</UserControl>

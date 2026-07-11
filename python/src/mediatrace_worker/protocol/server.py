@@ -19,6 +19,7 @@ from mediatrace_worker.adapters.hls import HlsAdapter
 from mediatrace_worker.adapters.registry import create_default_registry
 from mediatrace_worker.analyzers.browser import BrowserAnalyzer
 from mediatrace_worker.analyzers.contracts import AnalyzerContext
+from mediatrace_worker.analyzers.declarative_rule_analyzer import DeclarativeRuleAnalyzer
 from mediatrace_worker.analyzers.orchestrator import AnalysisOrchestrator
 from mediatrace_worker.analyzers.static_html import StaticHtmlAnalyzer
 from mediatrace_worker.browser.profile_manager import ProfileManager
@@ -63,6 +64,7 @@ from mediatrace_worker.protocol.messages import (
     negotiate_protocol,
     parse_host_envelope,
 )
+from mediatrace_worker.rules.loader import LoadedSiteRule, SiteRuleLoader
 from mediatrace_worker.security.network_policy import NetworkTargetPolicy
 
 Handler = Callable[[RequestEnvelope], Awaitable[dict[str, Any]]]
@@ -101,6 +103,37 @@ def _ffprobe_summary_from_fields(fields: dict[str, Any] | None) -> FfprobeSummar
         codecs=tuple(codec for codec in codecs_list if isinstance(codec, str)),
         container=None,
     )
+
+
+def _site_rule_summary(item: LoadedSiteRule) -> dict[str, Any]:
+    """Maps one loaded rule file to the flat dict the host persists into site_rules 1:1.
+
+    A rule that failed validation (``item.rule is None``) still identifies its source
+    file and carries its error, but reports placeholder id/version/priority/hostPatterns
+    the C# host's non-nullable columns can tolerate rather than nulls.
+    """
+    loaded_at = item.loaded_at_utc.isoformat().replace("+00:00", "Z")
+    if item.rule is not None:
+        return {
+            "id": item.rule.id,
+            "version": item.rule.version,
+            "priority": item.rule.priority,
+            "hostPatterns": list(item.rule.hostPatterns),
+            "enabled": item.rule.enabled,
+            "sourcePath": item.source_path,
+            "validationError": None,
+            "loadedAtUtc": loaded_at,
+        }
+    return {
+        "id": Path(item.source_path).stem,
+        "version": "0.0.0",
+        "priority": 0,
+        "hostPatterns": [],
+        "enabled": False,
+        "sourcePath": item.source_path,
+        "validationError": item.validation_error,
+        "loadedAtUtc": loaded_at,
+    }
 
 
 def _download_terminal_payload(
@@ -227,6 +260,7 @@ class ProtocolServer:
             "worker.health": self._health,
             "worker.selfTest": self._self_test,
             "diagnostics.snapshot": self._diagnostics_snapshot,
+            "rules.reload": self._rules_reload,
             "analysis.start": self._analysis_start,
             "browser.open": self._browser_open,
             "browser.rescan": self._browser_rescan,
@@ -294,6 +328,10 @@ class ProtocolServer:
             "activeOperations": self.operations.active_count,
         }
 
+    async def _rules_reload(self, _: RequestEnvelope) -> dict[str, Any]:
+        loaded = SiteRuleLoader().load_all()
+        return {"rules": [_site_rule_summary(item) for item in loaded]}
+
     async def _analysis_start(self, request: RequestEnvelope) -> dict[str, Any]:
         params = AnalysisStartParams.model_validate(request.params)
         context = AnalyzerContext(
@@ -360,6 +398,9 @@ class ProtocolServer:
         return AnalysisOrchestrator(
             extractor_chain=extractor_chain,
             static_html_analyzer=StaticHtmlAnalyzer(client, policy, limits),
+            declarative_rule_analyzer=DeclarativeRuleAnalyzer(
+                client, policy, limits, SiteRuleLoader()
+            ),
             manifest_analyzers={
                 "hls": HlsAdapter(client, policy, limits),
                 "dash": DashAdapter(client, policy, limits),

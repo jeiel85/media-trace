@@ -39,5 +39,18 @@
   "protectionMarkers": [
     "[data-drm='true']"
   ],
+  "cssExtractionRules": [
+    {
+      "selector": "video source[type='application/x-mpegURL']",
+      "attribute": "src",
+      "targetField": "ManifestUrl"
+    }
+  ],
+  "jmesPathExtractionRules": [
+    {
+      "expression": "player.sources[0].src",
+      "targetField": "SourceUrl"
+    }
+  ],
   "enabled": true
 }

@@ -84,6 +84,7 @@ public partial class App : Application
         services.AddSingleton<IDownloadAttemptRepository>(sp => new DownloadAttemptRepository(sp.GetRequiredService<SqliteConnectionFactory>()));
         services.AddSingleton<ILibraryItemRepository>(sp => new LibraryItemRepository(sp.GetRequiredService<SqliteConnectionFactory>()));
         services.AddSingleton<IDiagnosticPackageRepository>(sp => new DiagnosticPackageRepository(sp.GetRequiredService<SqliteConnectionFactory>()));
+        services.AddSingleton<ISiteRuleRepository>(sp => new SiteRuleRepository(sp.GetRequiredService<SqliteConnectionFactory>()));
         services.AddSingleton(sp => new DiagnosticPackageBuilder(
             sp.GetRequiredService<IAnalysisJobRepository>(),
             sp.GetRequiredService<IMediaCandidateRepository>(),
@@ -108,6 +109,7 @@ public partial class App : Application
         services.AddTransient<AnalyzeViewModel>();
         services.AddTransient<QueueViewModel>();
         services.AddTransient<LibraryViewModel>();
+        services.AddTransient<RulesViewModel>();
         services.AddTransient<MainWindow>();
     }
 

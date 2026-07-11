@@ -54,6 +54,51 @@ public sealed record SiteRuleV1
 
     [JsonPropertyName("protectionMarkers")]
     public IReadOnlyList<string>? ProtectionMarkers { get; init; }
+
+    [JsonPropertyName("cssExtractionRules")]
+    public IReadOnlyList<CssExtractionRule>? CssExtractionRules { get; init; }
+
+    [JsonPropertyName("jmesPathExtractionRules")]
+    public IReadOnlyList<JmesPathExtractionRule>? JmesPathExtractionRules { get; init; }
+}
+
+/// <summary>
+/// Reads one HTML attribute matched by a bounded CSS selector as a candidate field
+/// (08-site-adapter-sdk.md's "declarative site rule" extension level - no code execution,
+/// no arbitrary requests). Evaluated worker-side by the bounded CSS rule engine.
+/// </summary>
+public sealed record CssExtractionRule
+{
+    [JsonPropertyName("selector")]
+    [JsonRequired]
+    public string Selector { get; init; } = default!;
+
+    [JsonPropertyName("attribute")]
+    [JsonRequired]
+    public string Attribute { get; init; } = default!;
+
+    [JsonPropertyName("targetField")]
+    [JsonRequired]
+    public ExtractionTargetField TargetField { get; init; }
+}
+
+/// <summary>Reads one JMESPath match from a bounded JSON payload as a candidate field.</summary>
+public sealed record JmesPathExtractionRule
+{
+    [JsonPropertyName("expression")]
+    [JsonRequired]
+    public string Expression { get; init; } = default!;
+
+    [JsonPropertyName("targetField")]
+    [JsonRequired]
+    public ExtractionTargetField TargetField { get; init; }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ExtractionTargetField
+{
+    SourceUrl,
+    ManifestUrl
 }
 
 public sealed record ScoreAdjustment

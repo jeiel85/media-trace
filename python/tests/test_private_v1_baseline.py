@@ -32,6 +32,7 @@ def test_adapter_registry_rejects_duplicate_ids() -> None:
     class Adapter:
         adapter_id = "same"
         host_patterns: tuple[str, ...] = ()
+        priority: int = 0
 
     with pytest.raises(ValueError, match="duplicate"):
         AdapterRegistry.create([Adapter(), Adapter()])

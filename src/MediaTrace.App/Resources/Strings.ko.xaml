@@ -5,6 +5,7 @@
   <s:String x:Key="Analyze">분석</s:String>
   <s:String x:Key="Queue">대기열</s:String>
   <s:String x:Key="Library">라이브러리</s:String>
+  <s:String x:Key="Rules">규칙</s:String>
   <s:String x:Key="Settings">설정</s:String>
   <s:String x:Key="Diagnostics">진단</s:String>
   <s:String x:Key="Cancel">취소</s:String>
@@ -30,4 +31,12 @@
   <s:String x:Key="QueueEmpty">아직 다운로드가 없습니다.</s:String>
   <s:String x:Key="LibraryEmpty">완료된 다운로드가 아직 없습니다.</s:String>
   <s:String x:Key="ExportDiagnostics">진단 내보내기</s:String>
+  <s:String x:Key="ReloadRules">규칙 다시 불러오기</s:String>
+  <s:String x:Key="ColumnRuleId">규칙 ID</s:String>
+  <s:String x:Key="ColumnVersion">버전</s:String>
+  <s:String x:Key="ColumnPriority">우선순위</s:String>
+  <s:String x:Key="ColumnEnabled">사용 여부</s:String>
+  <s:String x:Key="ColumnHostPatterns">일치 호스트</s:String>
+  <s:String x:Key="ColumnValidation">검증 결과</s:String>
+  <s:String x:Key="ColumnSourcePath">원본 경로</s:String>
 </ResourceDictionary>

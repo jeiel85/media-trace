@@ -138,6 +138,87 @@ class TestEarlyExit:
         assert browser_calls["n"] == 1
 
 
+class _FakeAnalyzer:
+    """A plain ``Analyzer`` (no ``BaseAnalyzerAdapter``) - mirrors DeclarativeRuleAnalyzer's
+    shape (only ``.id``/``.analyze()``, no ``adapter_id``) to exercise _run_stage's
+    duck-typed analyzer-id lookup.
+    """
+
+    def __init__(
+        self, id_: str, *, candidates: list[MediaCandidate] | None = None, fail: bool = False
+    ) -> None:
+        self._id = id_
+        self._candidates = candidates or []
+        self._fail = fail
+        self.call_count = 0
+
+    @property
+    def id(self) -> str:
+        return self._id
+
+    async def analyze(self, context: AnalyzerContext) -> AsyncIterator[AnalyzerEvidence]:
+        self.call_count += 1
+        if self._fail:
+            yield AnalyzerEvidence(
+                engine=self._id, kind="engine.failure", fields={"exceptionType": "Boom"}
+            )
+            raise RuntimeError("boom")
+        for candidate in self._candidates:
+            yield AnalyzerEvidence(
+                engine=self._id, kind="candidate", fields=candidate.model_dump(mode="json")
+            )
+
+
+class TestDeclarativeRuleStage:
+    @pytest.mark.asyncio()
+    async def test_declarative_rule_candidate_counts_toward_early_exit_and_skips_browser(
+        self,
+    ) -> None:
+        site_rule = _FakeAnalyzer("site-rule", candidates=[_candidate("site-rule")])
+        browser_calls = {"n": 0}
+
+        def browser_factory() -> BaseAnalyzerAdapter:
+            browser_calls["n"] += 1
+            return _FakeAdapter("browser")
+
+        orchestrator = AnalysisOrchestrator(
+            extractor_chain=[],
+            static_html_analyzer=None,
+            declarative_rule_analyzer=site_rule,
+            browser_analyzer_factory=browser_factory,
+        )
+        events = await _drain(orchestrator, _context())
+        assert site_rule.call_count == 1
+        assert browser_calls["n"] == 0
+        assert any(e.kind == "candidate" and e.fields["engine"] == "site-rule" for e in events)
+
+    @pytest.mark.asyncio()
+    async def test_declarative_rule_failure_does_not_block_browser_stage(self) -> None:
+        site_rule = _FakeAnalyzer("site-rule", fail=True)
+        browser_calls = {"n": 0}
+
+        def browser_factory() -> BaseAnalyzerAdapter:
+            browser_calls["n"] += 1
+            return _FakeAdapter("browser", candidates=[_candidate("browser")])
+
+        orchestrator = AnalysisOrchestrator(
+            extractor_chain=[],
+            static_html_analyzer=None,
+            declarative_rule_analyzer=site_rule,
+            browser_analyzer_factory=browser_factory,
+        )
+        events = await _drain(orchestrator, _context())
+
+        assert site_rule.call_count == 1
+        assert browser_calls["n"] == 1
+
+        snapshot = events[-1].fields
+        stage_runs = snapshot["stageRuns"]
+        assert any(
+            s["analyzer"] == "SiteAdapter" and s["outcome"] == "FatalFailure" for s in stage_runs
+        )
+
+
 class TestManifestRouting:
     @pytest.mark.asyncio()
     async def test_m3u8_url_routes_to_hls_analyzer_only(self) -> None:
