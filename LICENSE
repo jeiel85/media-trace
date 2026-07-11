@@ -1,0 +1,28 @@
+MediaTrace — Proprietary Software License
+
+Copyright (c) 2026 jeiel85. All rights reserved.
+
+MediaTrace is proprietary software. It is NOT released under an open-source
+license. No license or permission is granted to any person to use, copy,
+modify, merge, publish, distribute, sublicense, or sell copies of the
+MediaTrace application or its source code, except as expressly authorized in
+writing by the copyright holder.
+
+Any future source-release or public redistribution decision requires a separate
+license, security, and distribution review.
+
+Third-party components
+----------------------
+MediaTrace reuses and, in packaged builds, bundles third-party open-source
+software (including but not limited to yt-dlp, Streamlink, Playwright, and
+FFmpeg). Each such component remains licensed under its own terms; those terms
+govern that component and are not superseded by this license. In particular,
+distributed builds currently bundle the GPL full build of FFmpeg — see the
+project README and docs/design/ for the applicable redistribution constraints
+and the current status of the third-party notices file.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

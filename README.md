@@ -167,5 +167,6 @@ MediaTrace reuses mature open-source components under their respective licenses 
 Streamlink, Playwright, FFmpeg, and others); see the design bundle's OSS reuse and SBOM notes
 in [`docs/design/28-open-source-reuse-catalog.md`](docs/design/28-open-source-reuse-catalog.md)
 and [`docs/design/32-oss-compliance-and-sbom.md`](docs/design/32-oss-compliance-and-sbom.md).
-The MediaTrace application itself is not currently released under an open-source license; a
-source-release decision requires a separate license, security and distribution review.
+The MediaTrace application itself is **proprietary** and is not currently released under an
+open-source license — see [`LICENSE`](LICENSE). A source-release or public redistribution
+decision requires a separate license, security and distribution review.

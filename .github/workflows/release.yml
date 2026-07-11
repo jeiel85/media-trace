@@ -2,8 +2,10 @@ name: Release
 
 # Builds the unsigned Windows x64 portable package (self-contained WPF host + PyInstaller
 # worker + bundled FFmpeg/Chromium/uv, laid out per 13-packaging-and-toolchain.md) and
-# publishes it as a GitHub pre-release. Triggered by pushing a vX.Y.Z tag, or manually via
-# workflow_dispatch with a tag input (handy for dry-running the pipeline on a throwaway tag).
+# publishes it as a GitHub release. A plain vX.Y.Z tag becomes a full "Latest" release; a tag
+# with a semver pre-release suffix (e.g. vX.Y.Z-rc1) is published as a pre-release instead.
+# Triggered by pushing a vX.Y.Z tag, or manually via workflow_dispatch with a tag input
+# (handy for dry-running the pipeline on a throwaway -suffix tag).
 on:
   push:
     tags: ["v*"]
@@ -29,12 +31,16 @@ jobs:
           $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
           if ($tag -notmatch '^v\d+\.\d+\.\d+') { throw "Tag '$tag' must look like vX.Y.Z (optionally with a -suffix)." }
           $version = $tag.TrimStart('v')
+          # A semver pre-release suffix (the part after the patch number, e.g. -rc1) makes this a
+          # GitHub pre-release; a clean vX.Y.Z tag is a full release published as "Latest".
+          $prerelease = if ($tag -match '^v\d+\.\d+\.\d+-') { 'true' } else { 'false' }
           $workerVersion = (Select-String -Path python/pyproject.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
           if (-not $workerVersion) { throw 'Could not read worker version from python/pyproject.toml.' }
           Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "prerelease=$prerelease"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "workerVersion=$workerVersion"
-          Write-Output "Releasing $tag (package version $version, worker $workerVersion)"
+          Write-Output "Releasing $tag (package version $version, worker $workerVersion, prerelease=$prerelease)"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -137,22 +143,35 @@ jobs:
           path: ${{ steps.zip.outputs.path }}
           if-no-files-found: error
 
-      - name: Create GitHub pre-release
+      - name: Create GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $prerelease = '${{ steps.ver.outputs.prerelease }}' -eq 'true'
+          $firstBullet = if ($prerelease) {
+            '- Pre-release build, unsigned (no code-signing certificate); Windows SmartScreen may warn on first run.'
+          } else {
+            '- Unsigned (no code-signing certificate); Windows SmartScreen may warn on first run.'
+          }
           $lines = @(
             'Unsigned Windows 11 x64 portable build. Unzip and run MediaTrace.exe - no Python or extra tools required.'
             ''
             'Bundled: PyInstaller worker ${{ steps.ver.outputs.workerVersion }}, FFmpeg ${{ steps.ffmpeg.outputs.version }} (gyan.dev GPL-3.0 build), Playwright Chromium r${{ steps.tools.outputs.chromiumRev }}, uv 0.10.0.'
             ''
-            '- Pre-release, unsigned (no code-signing certificate); Windows SmartScreen may warn on first run.'
+            '**Caveats**'
+            $firstBullet
             '- FFmpeg is the GPL full build; per ADR-0009 a shared/LGPL build is required before any public redistribution.'
             '- THIRD_PARTY_NOTICES.txt is a placeholder pending MT-133 (merged SBOM notices).'
+            ''
+            'Use MediaTrace only with media you are authorized to access.'
           )
           $notes = $lines -join "`n"
-          gh release create '${{ steps.ver.outputs.tag }}' '${{ steps.zip.outputs.path }}' `
-            --title 'MediaTrace ${{ steps.ver.outputs.tag }}' `
-            --notes $notes `
-            --prerelease
+          # A clean vX.Y.Z tag publishes as the latest full release; a -suffix tag stays a pre-release.
+          $createArgs = @(
+            '${{ steps.ver.outputs.tag }}', '${{ steps.zip.outputs.path }}',
+            '--title', 'MediaTrace ${{ steps.ver.outputs.tag }}',
+            '--notes', $notes
+          )
+          if ($prerelease) { $createArgs += '--prerelease' } else { $createArgs += '--latest' }
+          gh release create @createArgs

@@ -162,5 +162,6 @@ MediaTrace는 성숙한 오픈소스 구성요소(yt-dlp, Streamlink, Playwright
 따라 재사용합니다. OSS 재사용·SBOM 관련 내용은
 [`docs/design/28-open-source-reuse-catalog.md`](docs/design/28-open-source-reuse-catalog.md)와
 [`docs/design/32-oss-compliance-and-sbom.md`](docs/design/32-oss-compliance-and-sbom.md)를 참고하세요.
-MediaTrace 애플리케이션 자체는 현재 오픈소스 라이선스로 배포되지 않으며, 소스 공개 결정에는
-별도의 라이선스·보안·배포 검토가 필요합니다.
+MediaTrace 애플리케이션 자체는 **독점 소프트웨어**로, 현재 오픈소스 라이선스로 배포되지
+않습니다 — [`LICENSE`](LICENSE) 참고. 소스 공개나 공개 재배포 결정에는 별도의 라이선스·보안·
+배포 검토가 필요합니다.
