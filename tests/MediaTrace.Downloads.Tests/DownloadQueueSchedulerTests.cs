@@ -154,6 +154,87 @@ public sealed class DownloadQueueSchedulerTests : IAsyncDisposable
     }
 
     [TestMethod]
+    public async Task PumpAsync_MaxConcurrencyOne_RealOverlappingDownloads_NeverRunTwoJobsConcurrently()
+    {
+        if (!RealWorkerIsAvailable)
+        {
+            Assert.Inconclusive("Real worker .venv is not present in this environment.");
+            return;
+        }
+
+        Repos repos = await CreateRepositoriesAsync();
+        var secretStore = new SecretStore();
+
+        using var supervisor = new WorkerSupervisor(PythonProjectRoot);
+        await using var workerConnection = new WorkerConnection(supervisor, "MediaTrace.Downloads.Tests");
+        var scheduler = new DownloadQueueScheduler(
+            repos.Jobs, repos.Plans, repos.Attempts, repos.Library, repos.AnalysisJobs, repos.Candidates,
+            workerConnection, new LeaseManager(), secretStore, maxConcurrency: 1);
+
+        string sandboxRoot = Path.Combine(Path.GetTempPath(), $"mt_sched_conc_{Guid.NewGuid():N}");
+        const int jobCount = 3;
+        var jobIds = new List<DownloadJobId>();
+
+        try
+        {
+            for (int i = 0; i < jobCount; i++)
+            {
+                (DownloadPlanV1 plan, AnalysisCandidate candidate) = MakePlanAndCandidate(sandboxRoot);
+                string leaseId = secretStore.StoreSecret(System.Text.Encoding.UTF8.GetBytes(SampleMp3Url), TimeSpan.FromMinutes(10));
+                DownloadJobId jobId = await scheduler.EnqueueAsync(new EnqueueDownloadRequest
+                {
+                    Plan = plan,
+                    Candidate = candidate,
+                    ResolvedUrlSecretReferenceId = Guid.Parse(leaseId),
+                    FinalOutputPath = Path.Combine(sandboxRoot, $"output-{i}.mp3"),
+                    Title = $"Fixture {i}",
+                    SourceHost = "samplelib.com",
+                    SourcePageDisplayUrl = "https://samplelib.com/",
+                }, CancellationToken.None);
+                jobIds.Add(jobId);
+            }
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            var finalRows = new List<DownloadJobRow>();
+            foreach (DownloadJobId jobId in jobIds)
+            {
+                DownloadJobRow? job = await WaitForTerminalStateAsync(repos.Jobs, jobId, cts.Token);
+                Assert.IsNotNull(job);
+                Assert.AreEqual(nameof(DownloadState.Completed), job.State, job.ErrorJsonRedacted ?? "(no error)");
+                finalRows.Add(job);
+            }
+
+            // Each job holds its concurrency slot from the moment PumpAsync dequeues it
+            // (StartedAtUtc, written on the Queued->Preparing transition, right after the
+            // semaphore wait succeeds) until ExecuteJobAsync fully returns - which happens
+            // immediately after CompletedAtUtc is written by CompleteJobAsync, and strictly
+            // before the slot is released in PumpAsync's ContinueWith. With maxConcurrency=1
+            // these [StartedAtUtc, CompletedAtUtc] windows must never overlap across jobs.
+            List<(DateTimeOffset Started, DateTimeOffset Completed, string Id)> windows = [.. finalRows
+                .Select(r => (
+                    Started: DateTimeOffset.Parse(r.StartedAtUtc!, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind),
+                    Completed: DateTimeOffset.Parse(r.CompletedAtUtc!, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind),
+                    Id: r.Id))
+                .OrderBy(w => w.Started)];
+
+            for (int i = 1; i < windows.Count; i++)
+            {
+                Assert.IsTrue(
+                    windows[i - 1].Completed <= windows[i].Started,
+                    $"job {windows[i - 1].Id} (completed {windows[i - 1].Completed:O}) overlapped " +
+                    $"job {windows[i].Id} (started {windows[i].Started:O}) despite maxConcurrency=1");
+            }
+        }
+        finally
+        {
+            await scheduler.DisposeAsync();
+            await supervisor.ShutdownAsync(CancellationToken.None);
+            if (Directory.Exists(sandboxRoot))
+                Directory.Delete(sandboxRoot, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public async Task RecoverInterruptedJobsAsync_MarksActiveJobsInterrupted()
     {
         Repos repos = await CreateRepositoriesAsync();

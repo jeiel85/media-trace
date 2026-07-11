@@ -12,6 +12,7 @@ from mediatrace_worker.downloaders.base import (
     BaseDownloadEngine,
     DownloadContext,
     DownloadEngineError,
+    ProgressRateLimiter,
 )
 from mediatrace_worker.security.redaction import redact_url
 
@@ -110,13 +111,14 @@ class YtDlpDownloadEngine(BaseDownloadEngine):
             lambda _task: loop.call_soon_threadsafe(queue.put_nowait, None)
         )
 
+        rate_limiter = ProgressRateLimiter()
         try:
             while True:
                 status = await queue.get()
                 if status is None:
                     break
                 evidence = self._progress_evidence_from_hook(status)
-                if evidence is not None:
+                if evidence is not None and rate_limiter.should_emit():
                     yield evidence
             await download_task
         except DownloadError as exc:

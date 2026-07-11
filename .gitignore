@@ -41,6 +41,7 @@ Thumbs.db
 python/.venv/
 python/.pytest_cache/
 python/.ruff_cache/
+python/.hypothesis/
 python/.coverage
 python/htmlcov/
 python/build/

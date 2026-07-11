@@ -18,6 +18,7 @@
     <Project Path="tests/MediaTrace.Domain.Tests/MediaTrace.Domain.Tests.csproj" />
     <Project Path="tests/MediaTrace.Downloads.Tests/MediaTrace.Downloads.Tests.csproj" />
     <Project Path="tests/MediaTrace.FixtureServer/MediaTrace.FixtureServer.csproj" />
+    <Project Path="tests/MediaTrace.FixtureServer.Tests/MediaTrace.FixtureServer.Tests.csproj" />
     <Project Path="tests/MediaTrace.Persistence.Tests/MediaTrace.Persistence.Tests.csproj" />
     <Project Path="tests/MediaTrace.PythonBridge.Tests/MediaTrace.PythonBridge.Tests.csproj" />
     <Project Path="tests/MediaTrace.Security.Tests/MediaTrace.Security.Tests.csproj" />

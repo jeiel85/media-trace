@@ -6,7 +6,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mediatrace_worker.downloaders.base import DownloadContext, DownloadEngineError
+from mediatrace_worker.downloaders.base import (
+    DownloadContext,
+    DownloadEngineError,
+    ProgressRateLimiter,
+)
 from mediatrace_worker.downloaders.streamlink_downloader import StreamlinkDownloadEngine
 
 _PATCH_TARGET = "mediatrace_worker.downloaders.streamlink_downloader.streamlink.Streamlink"
@@ -122,7 +126,14 @@ class TestStreamlinkDownloadEngine:
         fake_io = FakeStreamIO([b"aaaa", b"bbbbbb", b"c"])
         session = _mock_session({"best": FakeStream(fake_io)})
 
-        with patch(_PATCH_TARGET, return_value=session):
+        # Rate-limiter bypassed here (always-emit) - this test's purpose is to prove
+        # running totals accumulate correctly across chunks, not to test the 10 Hz
+        # backpressure coalescing itself (see test_rapid_progress_ticks_are_coalesced
+        # for that; 29-ipc-protocol.md section 9).
+        with (
+            patch(_PATCH_TARGET, return_value=session),
+            patch.object(ProgressRateLimiter, "should_emit", return_value=True),
+        ):
             evidence_list = [e async for e in engine.execute(context)]
 
         progress = [e for e in evidence_list if e.kind == "download.progress"]
@@ -130,6 +141,28 @@ class TestStreamlinkDownloadEngine:
         assert all(p.fields["totalBytes"] is None for p in progress)
         assert evidence_list[-1].kind == "download.completed"
         assert evidence_list[-1].fields["sizeBytes"] == 11
+
+    @pytest.mark.asyncio()
+    async def test_rapid_progress_ticks_are_coalesced(
+        self, engine: StreamlinkDownloadEngine, tmp_path: Path
+    ) -> None:
+        # 29-ipc-protocol.md section 9: "coalesce byte/rate/ETA progress to at most
+        # 10 Hz". These chunks arrive with no real delay between them (a synthetic
+        # FakeStreamIO), so at most one progress tick should survive the rate limiter -
+        # far fewer than the 50 chunks fed in, but the terminal download.completed
+        # event must still report the true final size regardless.
+        context = _make_context(tmp_path)
+        chunks = [b"x"] * 50
+        fake_io = FakeStreamIO(chunks)
+        session = _mock_session({"best": FakeStream(fake_io)})
+
+        with patch(_PATCH_TARGET, return_value=session):
+            evidence_list = [e async for e in engine.execute(context)]
+
+        progress = [e for e in evidence_list if e.kind == "download.progress"]
+        assert len(progress) < len(chunks)
+        assert evidence_list[-1].kind == "download.completed"
+        assert evidence_list[-1].fields["sizeBytes"] == 50
 
     @pytest.mark.asyncio()
     async def test_format_selector_picks_named_quality(

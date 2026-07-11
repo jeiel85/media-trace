@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -7,6 +8,29 @@ from pathlib import Path
 from typing import Any
 
 from mediatrace_worker.analyzers.contracts import AnalyzerEvidence
+
+_PROGRESS_MIN_INTERVAL_SECONDS = 1.0 / 10.0
+
+
+class ProgressRateLimiter:
+    """Coalesces per-chunk download progress to at most 10 Hz (29-ipc-protocol.md
+    section 9's backpressure policy: "coalesce byte/rate/ETA progress to at most 10
+    Hz"). One instance per download attempt - construct fresh in each engine's
+    execute(), never share across attempts. Only gates progress_evidence(); terminal
+    and failure evidence must never be coalesced, so callers never route those through
+    this limiter.
+    """
+
+    def __init__(self) -> None:
+        self._last_emitted_at: float | None = None
+
+    def should_emit(self) -> bool:
+        now = time.monotonic()
+        elapsed = None if self._last_emitted_at is None else now - self._last_emitted_at
+        if elapsed is None or elapsed >= _PROGRESS_MIN_INTERVAL_SECONDS:
+            self._last_emitted_at = now
+            return True
+        return False
 
 
 @dataclass(frozen=True, slots=True)

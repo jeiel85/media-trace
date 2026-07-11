@@ -12,6 +12,7 @@ from mediatrace_worker.downloaders.base import (
     BaseDownloadEngine,
     DownloadContext,
     DownloadEngineError,
+    ProgressRateLimiter,
 )
 from mediatrace_worker.security.redaction import redact_url, redact_value
 
@@ -80,6 +81,7 @@ class StreamlinkDownloadEngine(BaseDownloadEngine):
             bytes_downloaded = 0
             timed_out = False
             output_handle = context.output_path.open("wb")
+            rate_limiter = ProgressRateLimiter()
             try:
                 async with asyncio.timeout(context.timeout_seconds):
                     while True:
@@ -88,9 +90,10 @@ class StreamlinkDownloadEngine(BaseDownloadEngine):
                             break
                         output_handle.write(chunk)
                         bytes_downloaded += len(chunk)
-                        yield self.progress_evidence(
-                            bytes_downloaded=bytes_downloaded, total_bytes=None
-                        )
+                        if rate_limiter.should_emit():
+                            yield self.progress_evidence(
+                                bytes_downloaded=bytes_downloaded, total_bytes=None
+                            )
             except TimeoutError:
                 timed_out = True
 

@@ -16,6 +16,7 @@ from mediatrace_worker.downloaders.base import (
     BaseDownloadEngine,
     DownloadContext,
     DownloadEngineError,
+    ProgressRateLimiter,
 )
 from mediatrace_worker.security.network_policy import NetworkTargetPolicy, NetworkTargetRejected
 from mediatrace_worker.security.redaction import redact_url
@@ -75,6 +76,7 @@ class HttpxDownloadEngine(BaseDownloadEngine):
         started_at = time.monotonic()
         current_url = context.url
         redirect_count = 0
+        rate_limiter = ProgressRateLimiter()
 
         while True:
             try:
@@ -192,12 +194,13 @@ class HttpxDownloadEngine(BaseDownloadEngine):
                                     "declared content length",
                                     is_retryable=True,
                                 )
-                            rate = bytes_downloaded / elapsed if elapsed > 0 else None
-                            yield self.progress_evidence(
-                                bytes_downloaded=bytes_downloaded,
-                                total_bytes=total_bytes,
-                                rate_per_second=rate,
-                            )
+                            if rate_limiter.should_emit():
+                                rate = bytes_downloaded / elapsed if elapsed > 0 else None
+                                yield self.progress_evidence(
+                                    bytes_downloaded=bytes_downloaded,
+                                    total_bytes=total_bytes,
+                                    rate_per_second=rate,
+                                )
                 break
             except httpx.TimeoutException as exc:
                 raise DownloadEngineError(

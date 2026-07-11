@@ -69,6 +69,68 @@ public sealed class DataProtectionTests
                 File.Delete(keyPath);
         }
     }
+
+    // The tests above all pass keyFilePath, which forces DataProtection onto its AES
+    // fallback path - they never exercise the real ProtectedData.Protect/Unprotect(
+    // ..., DataProtectionScope.CurrentUser) call that 09-storage-security-privacy.md
+    // section 4/12 actually documents ("DPAPI same-user success/different-user failure
+    // test"). These do, by constructing with no keyFilePath.
+
+    [TestMethod]
+    public async Task ProtectAsync_UnprotectAsync_RoundTrip_RealDpapi_SameUser()
+    {
+        var dp = new DataProtection();
+        byte[] plaintext = System.Text.Encoding.UTF8.GetBytes("mediatrace-dpapi-same-user");
+
+        byte[] ciphertext = await dp.ProtectAsync(plaintext, "test-purpose");
+        byte[] decrypted = await dp.UnprotectAsync(ciphertext, "test-purpose");
+
+        CollectionAssert.AreEqual(plaintext, decrypted);
+    }
+
+    /// <summary>
+    /// A real different-Windows-user test needs a second account CI does not have. The
+    /// CI-safe proxy DPAPI itself makes available: corrupt the protected bytes exactly
+    /// as a foreign decryption context would (DPAPI ties the blob to the protecting
+    /// user's master key - neither a different user nor tampered bytes can produce
+    /// valid plaintext) and assert Unprotect fails closed with CryptographicException
+    /// rather than returning garbage silently.
+    /// </summary>
+    [TestMethod]
+    public async Task UnprotectAsync_TamperedCiphertext_RealDpapi_ThrowsCryptographicException()
+    {
+        var dp = new DataProtection();
+        byte[] plaintext = System.Text.Encoding.UTF8.GetBytes("mediatrace-dpapi-tamper-check");
+        byte[] ciphertext = await dp.ProtectAsync(plaintext, "test-purpose");
+
+        byte[] tampered = (byte[])ciphertext.Clone();
+        tampered[^1] ^= 0xFF;
+
+        await Assert.ThrowsExactlyAsync<CryptographicException>(
+            () => dp.UnprotectAsync(tampered, "test-purpose"));
+    }
+
+    /// <summary>
+    /// Entropy is this codebase's per-install secret (09-storage-security-privacy.md
+    /// section 4: "per-install random optional entropy stored under a current-user
+    /// ACL"). A blob protected under one install's entropy failing to unprotect under
+    /// another is the same-user, different-install analogue of the cross-user case,
+    /// and unlike a second Windows account it is fully reproducible in CI.
+    /// </summary>
+    [TestMethod]
+    public async Task UnprotectAsync_DifferentEntropy_RealDpapi_ThrowsCryptographicException()
+    {
+        byte[] entropyA = System.Text.Encoding.UTF8.GetBytes("install-a-entropy-000000000000");
+        byte[] entropyB = System.Text.Encoding.UTF8.GetBytes("install-b-entropy-111111111111");
+        var dpA = new DataProtection(entropy: entropyA);
+        var dpB = new DataProtection(entropy: entropyB);
+        byte[] plaintext = System.Text.Encoding.UTF8.GetBytes("mediatrace-dpapi-entropy-check");
+
+        byte[] ciphertext = await dpA.ProtectAsync(plaintext, "test-purpose");
+
+        await Assert.ThrowsExactlyAsync<CryptographicException>(
+            () => dpB.UnprotectAsync(ciphertext, "test-purpose"));
+    }
 }
 
 [TestClass]

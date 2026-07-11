@@ -9,6 +9,7 @@
 
         <Button Grid.Row="0" HorizontalAlignment="Right" MinWidth="80"
                 Content="{DynamicResource Refresh}"
+                AutomationProperties.Name="{DynamicResource Refresh}"
                 Command="{Binding RefreshCommand}" />
 
         <ListView Grid.Row="1" Margin="0,8,0,0" x:Name="ItemsListView" ItemsSource="{Binding Items}">
@@ -22,6 +23,7 @@
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <Button Content="{DynamicResource OpenContainingFolder}"
+                                        AutomationProperties.Name="{DynamicResource OpenContainingFolder}"
                                         Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                         CommandParameter="{Binding}" />
                             </DataTemplate>

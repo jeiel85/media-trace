@@ -161,7 +161,19 @@ public sealed class WorkerIpcClient : IAsyncDisposable
             {
                 byte[]? frame = await _reader.ReadAsync(ct).ConfigureAwait(false);
                 if (frame is null)
+                {
+                    // EOF on the worker's stdout. An OS pipe closing looks identical
+                    // whether the worker exited cleanly or crashed/was killed - the one
+                    // signal that distinguishes them is whether *this* class initiated
+                    // shutdown (DisposeAsync cancels ct before awaiting this loop). If ct
+                    // was never cancelled, nothing asked this connection to close, so an
+                    // unexpected EOF is a crash, not a clean exit - fault instead of
+                    // silently breaking, so ReadLoopFaulted actually fires and
+                    // WorkerConnection recycles instead of handing out a dead client.
+                    if (!ct.IsCancellationRequested)
+                        fault = new IOException("the worker process closed its output stream unexpectedly");
                     break;
+                }
 
                 WorkerEnvelope? envelope;
                 try

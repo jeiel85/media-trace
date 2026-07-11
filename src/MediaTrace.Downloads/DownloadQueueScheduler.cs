@@ -498,14 +498,24 @@ public sealed class DownloadQueueScheduler : IAsyncDisposable
 
     private static string MoveToFinalDestination(string tempPath, string desiredFinalPath)
     {
-        string? directory = Path.GetDirectoryName(desiredFinalPath);
+        // Resolve once, upfront: without this, a desiredFinalPath containing ".."
+        // segments (found during a GOAL 12 security audit - see AnalyzeViewModel's
+        // caller-controlled candidate title flowing into this path) could be
+        // interpreted differently by Directory.CreateDirectory below (which creates
+        // the containing directory) than by File.Move (which creates the actual file)
+        // if either Windows API resolves relative segments independently. Resolving
+        // once here guarantees both operate on the identical, already-canonical
+        // absolute path, so the file can never land somewhere other than where its own
+        // directory was created.
+        string resolvedFinalPath = Path.GetFullPath(desiredFinalPath);
+        string? directory = Path.GetDirectoryName(resolvedFinalPath);
         if (!string.IsNullOrEmpty(directory))
             Directory.CreateDirectory(directory);
 
-        string candidate = desiredFinalPath;
+        string candidate = resolvedFinalPath;
         int suffix = 1;
-        string extension = Path.GetExtension(desiredFinalPath);
-        string withoutExtension = desiredFinalPath[..^extension.Length];
+        string extension = Path.GetExtension(resolvedFinalPath);
+        string withoutExtension = resolvedFinalPath[..^extension.Length];
         while (File.Exists(candidate))
         {
             candidate = $"{withoutExtension} ({suffix}){extension}";

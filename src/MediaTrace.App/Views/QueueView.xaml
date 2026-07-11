@@ -10,6 +10,7 @@
 
         <Button Grid.Row="0" HorizontalAlignment="Right" MinWidth="80"
                 Content="{DynamicResource Refresh}"
+                AutomationProperties.Name="{DynamicResource Refresh}"
                 Command="{Binding RefreshCommand}" />
 
         <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="{Binding DiagnosticsStatusMessage}" TextWrapping="Wrap" />
@@ -25,6 +26,7 @@
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <Button Content="{DynamicResource ExportDiagnostics}"
+                                        AutomationProperties.Name="{DynamicResource ExportDiagnostics}"
                                         Command="{Binding DataContext.ExportDiagnosticsCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                         CommandParameter="{Binding}" />
                             </DataTemplate>

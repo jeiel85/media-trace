@@ -7,7 +7,11 @@ from unittest.mock import patch
 import pytest
 from yt_dlp.utils import DownloadError
 
-from mediatrace_worker.downloaders.base import DownloadContext, DownloadEngineError
+from mediatrace_worker.downloaders.base import (
+    DownloadContext,
+    DownloadEngineError,
+    ProgressRateLimiter,
+)
 from mediatrace_worker.downloaders.ytdlp_downloader import YtDlpDownloadEngine
 
 PAGE_URL = "https://example.com/watch?v=secret-token-abc123"
@@ -126,9 +130,15 @@ class TestExecuteHappyPath:
                     hook({"status": "finished", "downloaded_bytes": 200, "total_bytes": 200})
                 context.output_path.write_bytes(b"0123456789")
 
-        with patch(
-            "mediatrace_worker.downloaders.ytdlp_downloader.yt_dlp.YoutubeDL",
-            new=RecordingYoutubeDL,
+        # Rate-limiter bypassed here (always-emit) - this test's purpose is to prove
+        # yt-dlp progress hooks map to progress_evidence correctly, not to test the
+        # 10 Hz backpressure coalescing itself (29-ipc-protocol.md section 9).
+        with (
+            patch(
+                "mediatrace_worker.downloaders.ytdlp_downloader.yt_dlp.YoutubeDL",
+                new=RecordingYoutubeDL,
+            ),
+            patch.object(ProgressRateLimiter, "should_emit", return_value=True),
         ):
             events = [e async for e in engine.execute(context)]
 
@@ -150,6 +160,41 @@ class TestExecuteHappyPath:
         assert len(completed_events) == 1
         assert events[-1] is completed_events[0]
         assert completed_events[0].fields["sizeBytes"] == 10  # len(b"0123456789")
+
+    @pytest.mark.asyncio()
+    async def test_rapid_progress_hooks_are_coalesced(self, tmp_path: Path) -> None:
+        # 29-ipc-protocol.md section 9: "coalesce byte/rate/ETA progress to at most
+        # 10 Hz". yt-dlp's real progress hook fires far more often than that on a fast
+        # connection; these hooks fire with no real delay between them, so at most one
+        # progress tick should survive the rate limiter.
+        engine = YtDlpDownloadEngine()
+        context = _make_context(tmp_path)
+
+        class RapidYoutubeDL(_StubYoutubeDL):
+            def download(self, urls: list[str]) -> None:
+                for hook in self.options["progress_hooks"]:
+                    for i in range(1, 51):
+                        hook(
+                            {
+                                "status": "downloading",
+                                "downloaded_bytes": i,
+                                "total_bytes": 50,
+                                "speed": 1.0,
+                            }
+                        )
+                context.output_path.write_bytes(b"x" * 50)
+
+        with patch(
+            "mediatrace_worker.downloaders.ytdlp_downloader.yt_dlp.YoutubeDL",
+            new=RapidYoutubeDL,
+        ):
+            events = [e async for e in engine.execute(context)]
+
+        progress_events = [e for e in events if e.kind == "download.progress"]
+        completed_events = [e for e in events if e.kind == "download.completed"]
+        assert len(progress_events) < 50
+        assert len(completed_events) == 1
+        assert completed_events[0].fields["sizeBytes"] == 50
 
     @pytest.mark.asyncio()
     async def test_total_bytes_falls_back_to_estimate(self, tmp_path: Path) -> None:

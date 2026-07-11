@@ -2,18 +2,42 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:MediaTrace.App.Views"
+        xmlns:local="clr-namespace:MediaTrace.App"
         Title="{DynamicResource AppTitle}" Height="600" Width="960">
-    <TabControl>
-        <TabItem Header="{DynamicResource Analyze}">
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:MainWindow.FocusUrlCommand}"
+                         Executed="FocusUrl_Executed" CanExecute="AlwaysCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.CancelAnalysisShortcutCommand}"
+                         Executed="CancelAnalysisShortcut_Executed" CanExecute="AlwaysCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.SwitchToQueueCommand}"
+                         Executed="SwitchToQueue_Executed" CanExecute="AlwaysCanExecute" />
+    </Window.CommandBindings>
+    <!-- 10-ui-ux-specification.md section 10 keyboard shortcuts. Commands are routed via
+         x:Static RoutedCommand + CommandBinding (not {Binding ...}) because this Window has
+         no DataContext of its own - the per-tab ViewModels live on the child UserControls
+         (see MainWindow.xaml.cs), and Executed handlers reach those directly by name. Enter
+         (analyze) is scoped instead by a KeyBinding on the URL TextBox itself, in
+         AnalyzeView.xaml, so it only fires while that box has focus. -->
+    <Window.InputBindings>
+        <KeyBinding Key="L" Modifiers="Control" Command="{x:Static local:MainWindow.FocusUrlCommand}" />
+        <KeyBinding Key="Escape" Command="{x:Static local:MainWindow.CancelAnalysisShortcutCommand}" />
+        <KeyBinding Key="J" Modifiers="Control" Command="{x:Static local:MainWindow.SwitchToQueueCommand}" />
+    </Window.InputBindings>
+    <TabControl x:Name="MainTabControl">
+        <TabItem x:Name="AnalyzeTabItem" Header="{DynamicResource Analyze}"
+                 AutomationProperties.Name="{DynamicResource Analyze}">
             <views:AnalyzeView x:Name="AnalyzeViewControl" />
         </TabItem>
-        <TabItem Header="{DynamicResource Queue}">
+        <TabItem x:Name="QueueTabItem" Header="{DynamicResource Queue}"
+                 AutomationProperties.Name="{DynamicResource Queue}">
             <views:QueueView x:Name="QueueViewControl" />
         </TabItem>
-        <TabItem Header="{DynamicResource Library}">
+        <TabItem x:Name="LibraryTabItem" Header="{DynamicResource Library}"
+                 AutomationProperties.Name="{DynamicResource Library}">
             <views:LibraryView x:Name="LibraryViewControl" />
         </TabItem>
-        <TabItem Header="{DynamicResource Rules}">
+        <TabItem x:Name="RulesTabItem" Header="{DynamicResource Rules}"
+                 AutomationProperties.Name="{DynamicResource Rules}">
             <views:RulesView x:Name="RulesViewControl" />
         </TabItem>
     </TabControl>

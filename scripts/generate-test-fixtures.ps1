@@ -12,7 +12,7 @@ Set-StrictMode -Version Latest
 function Invoke-Native([string]$FilePath, [string[]]$Arguments) {
     & $FilePath @Arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "Native command failed with exit code $LASTEXITCODE: $FilePath $($Arguments -join ' ')"
+        throw "Native command failed with exit code ${LASTEXITCODE}: $FilePath $($Arguments -join ' ')"
     }
 }
 
@@ -65,7 +65,19 @@ Invoke-Native $FfmpegPath ($common + @('-i',(Join-Path $out 'sample-720p.mp4'),'
 720p/index.m3u8
 '@ | Set-Content -LiteralPath (Join-Path $out 'hls/master.m3u8') -Encoding utf8NoBOM
 
-Invoke-Native $FfmpegPath ($common + @('-i',(Join-Path $out 'sample-720p.mp4'),'-map','0:v:0','-map','0:a:0','-c','copy','-f','dash','-seg_duration','2','-use_timeline','1','-use_template','1',(Join-Path $out 'dash/manifest.mpd')))
+# FFmpeg's dash muxer resolves its default relative init/chunk segment-name templates
+# against the process's current directory, not the manifest's own directory - passing an
+# absolute manifest.mpd path from an unrelated caller cwd (e.g. this script invoked as a
+# child process by a server whose cwd is its own source directory) silently writes
+# chunk-stream*.m4s/init-stream*.m4s next to the caller instead of into dash/. Running
+# from inside dash/ with a bare relative manifest name sidesteps the caller's cwd entirely.
+Push-Location (Join-Path $out 'dash')
+try {
+    Invoke-Native $FfmpegPath ($common + @('-i',(Join-Path $out 'sample-720p.mp4'),'-map','0:v:0','-map','0:a:0','-c','copy','-f','dash','-seg_duration','2','-use_timeline','1','-use_template','1','manifest.mpd'))
+}
+finally {
+    Pop-Location
+}
 @'
 WEBVTT
 

@@ -40,7 +40,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: python
-        run: uv sync --frozen --group test --group quality
+        run: uv sync --frozen --group test --group quality --group compliance
 
       - name: Ruff format check
         working-directory: python
@@ -57,3 +57,16 @@ jobs:
       - name: Pytest
         working-directory: python
         run: uv run pytest
+
+      # The "Install dependencies" step above installs the local project itself
+      # (pytest needs to import it), but pip-audit --strict treats that unpublished,
+      # non-PyPI local package as an audit-collection failure and fails the whole run
+      # over it rather than an actual vulnerability. Re-syncing with
+      # --no-install-project first removes just that one package, matching how
+      # scripts/build-python-worker.ps1 avoids the same problem, so the exact
+      # `pip-audit --strict` invocation that script uses works unmodified here too.
+      - name: pip-audit
+        working-directory: python
+        run: |
+          uv sync --frozen --group test --group quality --group compliance --no-install-project
+          uv run --no-sync pip-audit --strict

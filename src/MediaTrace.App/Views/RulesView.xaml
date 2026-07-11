@@ -10,6 +10,7 @@
 
         <Button Grid.Row="0" HorizontalAlignment="Right" MinWidth="80"
                 Content="{DynamicResource ReloadRules}"
+                AutomationProperties.Name="{DynamicResource ReloadRules}"
                 Command="{Binding ReloadRulesCommand}" />
 
         <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
@@ -28,6 +29,7 @@
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <Button Content="{DynamicResource OpenContainingFolder}"
+                                        AutomationProperties.Name="{DynamicResource OpenContainingFolder}"
                                         Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                                         CommandParameter="{Binding}" />
                             </DataTemplate>

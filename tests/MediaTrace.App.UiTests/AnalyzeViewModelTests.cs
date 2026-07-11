@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
 using MediaTrace.App.ViewModels;
 using MediaTrace.Contracts;
@@ -155,6 +157,35 @@ public sealed class AnalyzeViewModelTests
     }
 
     [TestMethod]
+    public void ApplyProgressEvidence_RapidBurst_DoesNotBlockCallingThread()
+    {
+        AnalyzeViewModel vm = MakeViewModel();
+        const int eventCount = 200;
+
+        var payloads = new IDictionary<string, object?>[eventCount];
+        for (int i = 0; i < eventCount; i++)
+        {
+            payloads[i] = ToPayload(new { engine = "orchestrator", kind = $"probe-{i}" });
+        }
+
+        // AnalyzeViewModel.OnEvent calls ApplyProgressEvidence synchronously, on whatever
+        // thread WorkerIpcClient.EventReceived fires on (in production, the WPF UI thread,
+        // since AnalyzeViewModel's callers await with ConfigureAwait(true)) - a burst of
+        // analysis.evidence events, like a fast HLS/DASH probe emitting one per manifest
+        // variant, must not block that thread for an unreasonable duration. The 2s bound
+        // for 200 events is deliberately loose: this guards against unbounded/quadratic
+        // blowup, not a micro-benchmark.
+        var stopwatch = Stopwatch.StartNew();
+        foreach (IDictionary<string, object?> payload in payloads)
+            vm.ApplyProgressEvidence(payload);
+        stopwatch.Stop();
+
+        Assert.IsTrue(stopwatch.ElapsedMilliseconds < 2000,
+            $"processing {eventCount} evidence events took {stopwatch.ElapsedMilliseconds}ms, expected < 2000ms");
+        Assert.AreEqual($"orchestrator: probe-{eventCount - 1}", vm.StatusMessage);
+    }
+
+    [TestMethod]
     public void ApplyFinalResult_NoMatchingSourceUrlEvidence_LeavesSecretReferenceNull()
     {
         AnalyzeViewModel vm = MakeViewModel();
@@ -219,6 +250,42 @@ public sealed class AnalyzeViewModelTests
 
         CandidateViewModel candidateViewModel = vm.Candidates.Single(c => c.Candidate.Id == candidateId);
         Assert.IsTrue(vm.DownloadCommand.CanExecute(candidateViewModel));
+    }
+
+    /// <summary>
+    /// title (<see cref="AnalysisMetadata.Title"/>) is untrusted page metadata (09-storage-
+    /// security-privacy.md section 9: "Never derive a directory from page metadata") that
+    /// DownloadAsync feeds straight into the real FinalOutputPath the scheduler later
+    /// File.Moves the completed download to (see DownloadQueueScheduler.
+    /// MoveToFinalDestination). This drives AnalyzeViewModel's actual private
+    /// SanitizeFileName by reflection - the same call DownloadAsync makes - rather than
+    /// re-implementing it, so the assertion exercises the real shipped code path.
+    /// </summary>
+    [TestMethod]
+    [DataRow("../../../../../../etc/passwd", DisplayName = "repeated-parent-traversal")]
+    [DataRow(@"..\..\..\..\Windows\System32\evil", DisplayName = "backslash-traversal")]
+    [DataRow(@"C:\Windows\System32\evil", DisplayName = "absolute-path-override")]
+    [DataRow(@"\\attacker-share\payload\evil", DisplayName = "unc-path")]
+    [DataRow("video.mp4:hidden-stream", DisplayName = "alternate-data-stream")]
+    [DataRow("..", DisplayName = "dot-dot-only")]
+    public void SanitizeFileName_HostileTitle_FinalOutputPathStaysUnderDownloadsDirectory(string hostileTitle)
+    {
+        string outputDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "MediaTrace");
+
+        MethodInfo sanitizeFileName = typeof(AnalyzeViewModel).GetMethod(
+            "SanitizeFileName", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException(
+                "AnalyzeViewModel.SanitizeFileName was not found - has it been renamed?");
+
+        var sanitizedTitle = (string)sanitizeFileName.Invoke(null, [hostileTitle])!;
+        string fileName = $"{sanitizedTitle}.mp4";
+        string finalOutputPath = Path.GetFullPath(Path.Combine(outputDirectory, fileName));
+
+        Assert.IsTrue(
+            PathSanitizer.IsSubPath(finalOutputPath, outputDirectory),
+            $"hostile title '{hostileTitle}' sanitized to '{sanitizedTitle}', " +
+            $"producing FinalOutputPath '{finalOutputPath}' which escapes '{outputDirectory}'");
     }
 
     [TestMethod]

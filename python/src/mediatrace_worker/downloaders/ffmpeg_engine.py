@@ -9,6 +9,7 @@ from mediatrace_worker.downloaders.base import (
     BaseDownloadEngine,
     DownloadContext,
     DownloadEngineError,
+    ProgressRateLimiter,
 )
 from mediatrace_worker.downloaders.ffprobe_validate import validate_output
 from mediatrace_worker.security.redaction import redact_url
@@ -88,6 +89,7 @@ class FfmpegDownloadEngine(BaseDownloadEngine):
         )
 
         last_size = 0
+        rate_limiter = ProgressRateLimiter()
         try:
             while not process_task.done():
                 await asyncio.wait({process_task}, timeout=_POLL_INTERVAL_SECONDS)
@@ -99,7 +101,8 @@ class FfmpegDownloadEngine(BaseDownloadEngine):
                     continue
                 if size != last_size:
                     last_size = size
-                    yield self.progress_evidence(bytes_downloaded=last_size)
+                    if rate_limiter.should_emit():
+                        yield self.progress_evidence(bytes_downloaded=last_size)
         except asyncio.CancelledError:
             process_task.cancel()
             raise
