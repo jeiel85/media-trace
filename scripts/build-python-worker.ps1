@@ -7,7 +7,12 @@ $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion -lt [Version]'7.4') { throw 'PowerShell 7.4 or newer is required.' }
 Set-StrictMode -Version Latest
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { throw 'uv 0.10.0 is required.' }
-if ((uv --version) -ne 'uv 0.10.0') { throw 'Locked uv version 0.10.0 is required.' }
+# uv --version always appends a build commit hash and date (e.g. "uv 0.10.0
+# (0ba432459 2026-02-05)"), so an exact-equality check against the bare "uv 0.10.0"
+# literal can never pass for any real uv build - this script had never actually been
+# run before GOAL 13, which is how that went unnoticed. -like tolerates the suffix
+# while still requiring the exact locked version number.
+if ((uv --version) -notlike 'uv 0.10.0 *') { throw 'Locked uv version 0.10.0 is required.' }
 
 function Invoke-Uv([string[]]$Arguments, [string]$FailureMessage) {
     & uv @Arguments
@@ -19,10 +24,21 @@ Push-Location $pythonRoot
 try {
     if (-not (Test-Path 'uv.lock')) { throw 'uv.lock is required. Run and review uv lock first.' }
 
-    # Release dependencies must be available as wheels. The local worker source is
-    # intentionally not installed; PyInstaller reads it through the spec pathex.
-    $env:UV_NO_BUILD = '1'
+    # The packages MediaTrace.Worker.spec actually bundles into the shipped executable
+    # (collect_all/copy_metadata targets) plus the PyInstaller build tool itself must
+    # come from wheels only - never built from source for a release. This is narrower
+    # than a blanket --no-build: reuse (compliance group, used later for the license
+    # report, never bundled into the worker) ships no Windows wheel at all on PyPI, only
+    # an sdist, so a blanket UV_NO_BUILD=1 across --all-groups made this sync fail
+    # every time it was attempted - which is exactly why it had never actually been run
+    # end-to-end before GOAL 13. Building reuse's pure-Python sdist needs no compiler and
+    # poses no reproducibility risk for the shipped worker, since it never ships in it.
+    $releaseCriticalPackages = @(
+        'yt-dlp', 'streamlink', 'playwright', 'm3u8', 'selectolax',
+        'pydantic', 'pydantic-settings', 'pyinstaller', 'pyinstaller-hooks-contrib'
+    )
     $syncArguments = @('sync', '--frozen', '--all-groups', '--no-install-project')
+    foreach ($package in $releaseCriticalPackages) { $syncArguments += @('--no-build-package', $package) }
     Invoke-Uv -Arguments $syncArguments -FailureMessage 'Frozen wheel-only sync failed.'
 
     $env:PYTHONPATH = (Join-Path $pythonRoot 'src')
@@ -58,7 +74,6 @@ try {
     ) -FailureMessage 'Packaged worker smoke test failed.'
 }
 finally {
-    Remove-Item Env:UV_NO_BUILD -ErrorAction SilentlyContinue
     Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
     Pop-Location
 }

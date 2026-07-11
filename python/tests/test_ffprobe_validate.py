@@ -72,9 +72,7 @@ async def _fake_run(
 
 
 @pytest.mark.asyncio
-async def test_parses_valid_ffprobe_json(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_parses_valid_ffprobe_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     payload = _realistic_ffprobe_payload()
 
     async def fake_run(*args: Any, **kwargs: Any) -> ProcessResult:
@@ -243,9 +241,7 @@ async def test_missing_ffprobe_raises_tool_001(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fake_locate(name: str) -> Path:
-        raise DownloadEngineError(
-            "TOOL-001", f"required external tool not found on PATH: {name}"
-        )
+        raise DownloadEngineError("TOOL-001", f"required external tool not found on PATH: {name}")
 
     monkeypatch.setattr(ffprobe_validate_module, "locate_tool", fake_locate)
 

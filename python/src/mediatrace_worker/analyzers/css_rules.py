@@ -33,9 +33,7 @@ def parse_bounded_html(text: str, *, max_bytes: int) -> LexborHTMLParser:
     """
     encoded_length = len(text.encode("utf-8"))
     if encoded_length > max_bytes:
-        raise CssRuleError(
-            f"HTML payload exceeds max_bytes limit ({encoded_length} > {max_bytes})"
-        )
+        raise CssRuleError(f"HTML payload exceeds max_bytes limit ({encoded_length} > {max_bytes})")
     try:
         return LexborHTMLParser(text)
     except SelectolaxError as exc:
@@ -43,9 +41,7 @@ def parse_bounded_html(text: str, *, max_bytes: int) -> LexborHTMLParser:
         raise CssRuleError(message[:_MAX_ERROR_MESSAGE_LENGTH]) from exc
 
 
-def evaluate_css_selector(
-    parser: LexborHTMLParser, selector: str, attribute: str
-) -> str | None:
+def evaluate_css_selector(parser: LexborHTMLParser, selector: str, attribute: str) -> str | None:
     """Run ``selector`` against ``parser`` and return the first match's ``attribute``.
 
     Only the first matched node is inspected. Returns ``None`` if no node

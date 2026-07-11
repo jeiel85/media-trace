@@ -117,9 +117,7 @@ async def test_missing_ffmpeg_raises_tool_001(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fake_locate(name: str) -> Path:
-        raise DownloadEngineError(
-            "TOOL-001", f"required external tool not found on PATH: {name}"
-        )
+        raise DownloadEngineError("TOOL-001", f"required external tool not found on PATH: {name}")
 
     monkeypatch.setattr(ffmpeg_engine_module, "locate_tool", fake_locate)
 

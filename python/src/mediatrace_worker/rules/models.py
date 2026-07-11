@@ -50,9 +50,7 @@ class SiteRule(BaseModel):
     id: str = Field(pattern=_ID_PATTERN)
     version: str = Field(pattern=_VERSION_PATTERN)
     priority: int = Field(ge=-1000, le=1000)
-    hostPatterns: list[Annotated[str, Field(max_length=255)]] = Field(
-        min_length=1, max_length=100
-    )
+    hostPatterns: list[Annotated[str, Field(max_length=255)]] = Field(min_length=1, max_length=100)
     enabled: bool
     pageUrlPatterns: list[Annotated[str, Field(max_length=1000)]] | None = Field(
         default=None, max_length=100

@@ -179,8 +179,7 @@ class HttpxDownloadEngine(BaseDownloadEngine):
                             if bytes_downloaded > _MAX_TOTAL_BYTES:
                                 raise DownloadEngineError(
                                     "HTTP-002",
-                                    f"downloaded bytes exceeded the {_MAX_TOTAL_BYTES}-byte "
-                                    "limit",
+                                    f"downloaded bytes exceeded the {_MAX_TOTAL_BYTES}-byte limit",
                                     is_retryable=False,
                                 )
                             elapsed = time.monotonic() - started_at

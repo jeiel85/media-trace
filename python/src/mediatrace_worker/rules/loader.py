@@ -93,9 +93,7 @@ class SiteRuleLoader:
             return _invalid(path, f"failed to read rule file: {exc}", now=now)
 
         if len(data) > MAX_RULE_FILE_BYTES:
-            return _invalid(
-                path, f"rule file exceeds {MAX_RULE_FILE_BYTES} byte limit", now=now
-            )
+            return _invalid(path, f"rule file exceeds {MAX_RULE_FILE_BYTES} byte limit", now=now)
 
         try:
             payload = json.loads(data)

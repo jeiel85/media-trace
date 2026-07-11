@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
@@ -15,6 +16,29 @@ from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
 errors: list[str] = []
+
+
+def bundle_files() -> dict[str, Path]:
+    """The bundle's file set: git-tracked plus untracked-but-not-ignored files.
+
+    A raw ``ROOT.rglob("*")`` walk would pick up ``.git/`` internals (which mutate
+    on every commit, so a committed manifest built from that walk goes stale the
+    moment it's committed) and any locally gitignored build artifact. ``git
+    ls-files`` already encodes exactly which files belong to the bundle via
+    .gitignore, so defer to it instead of re-deriving the same exclusion list.
+    """
+    output = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "--cached", "--others", "--exclude-standard"],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    ).stdout
+    return {
+        relative: ROOT / relative
+        for relative in output.splitlines()
+        if relative != "BUNDLE_MANIFEST.json"
+    }
 
 
 def fail(message: str) -> None:
@@ -397,15 +421,16 @@ for required in (
 manifest_path = ROOT / "BUNDLE_MANIFEST.json"
 if manifest_path.exists():
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    actual = {
-        path.relative_to(ROOT).as_posix(): path
-        for path in ROOT.rglob("*")
-        if path.is_file() and path.name != "BUNDLE_MANIFEST.json"
-    }
+    actual = bundle_files()
     declared = {entry["path"]: entry for entry in manifest["files"]}
     if set(actual) != set(declared):
         fail(f"manifest path mismatch missing={set(actual)-set(declared)} extra={set(declared)-set(actual)}")
+    # Only hash-check paths declared in the manifest - a path mismatch (reported above)
+    # already covers anything missing/extra; indexing declared[relative] for a path
+    # that isn't in it would raise instead of reporting a clean failure list.
     for relative, path in actual.items():
+        if relative not in declared:
+            continue
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest != declared[relative]["sha256"]:
             fail(f"manifest hash mismatch {relative}")

@@ -49,9 +49,7 @@ def test_site_rule_requires_schema_version_field() -> None:
 
 def test_load_all_reports_valid_and_malformed_files_independently(tmp_path: Path) -> None:
     valid_path = tmp_path / "valid.json"
-    valid_path.write_text(
-        json.dumps(_rule_payload(rule_id="valid-rule")), encoding="utf-8"
-    )
+    valid_path.write_text(json.dumps(_rule_payload(rule_id="valid-rule")), encoding="utf-8")
     malformed_path = tmp_path / "malformed.json"
     malformed_path.write_text("{not valid json", encoding="utf-8")
 
@@ -98,21 +96,15 @@ def test_rules_for_url_filters_by_enabled_and_host_substring_sorted_by_priority(
     tmp_path: Path,
 ) -> None:
     (tmp_path / "high.json").write_text(
-        json.dumps(
-            _rule_payload(rule_id="rule-high", priority=50, host_patterns=["example.com"])
-        ),
+        json.dumps(_rule_payload(rule_id="rule-high", priority=50, host_patterns=["example.com"])),
         encoding="utf-8",
     )
     (tmp_path / "low.json").write_text(
-        json.dumps(
-            _rule_payload(rule_id="rule-low", priority=10, host_patterns=["example.com"])
-        ),
+        json.dumps(_rule_payload(rule_id="rule-low", priority=10, host_patterns=["example.com"])),
         encoding="utf-8",
     )
     (tmp_path / "other-host.json").write_text(
-        json.dumps(
-            _rule_payload(rule_id="rule-other", priority=100, host_patterns=["other.com"])
-        ),
+        json.dumps(_rule_payload(rule_id="rule-other", priority=100, host_patterns=["other.com"])),
         encoding="utf-8",
     )
     (tmp_path / "disabled.json").write_text(

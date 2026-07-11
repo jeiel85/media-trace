@@ -67,9 +67,7 @@ class FfmpegDownloadEngine(BaseDownloadEngine):
 
         arguments: list[str] = ["-y", "-hide_banner", "-loglevel", "error"]
         if context.headers:
-            header_block = "".join(
-                f"{key}: {value}\r\n" for key, value in context.headers.items()
-            )
+            header_block = "".join(f"{key}: {value}\r\n" for key, value in context.headers.items())
             arguments += ["-headers", header_block]
         arguments += ["-protocol_whitelist", protocol_whitelist]
         arguments += ["-i", context.url]

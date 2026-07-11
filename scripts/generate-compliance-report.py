@@ -1,0 +1,151 @@
+"""Merges the Python and .NET CycloneDX SBOMs plus pip-licenses output into a single
+release compliance report: artifacts/compliance/merged-sbom.json and
+artifacts/compliance/THIRD_PARTY_NOTICES.txt.
+
+Run from the repository root with the python/.venv interpreter (needs the `compliance`
+uv dependency group synced: uv sync --frozen --group compliance) after generating
+artifacts/compliance/dotnet-sbom.cyclonedx.json via the CycloneDX dotnet tool - see
+13-packaging-and-toolchain.md build order step 10.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import json
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+COMPLIANCE_DIR = ROOT / "artifacts" / "compliance"
+
+
+def python_sbom() -> dict:
+    output = subprocess.run(
+        ["uv", "export", "--frozen", "--format", "cyclonedx1.5", "--no-default-groups"],
+        cwd=ROOT / "python",
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    ).stdout
+    return json.loads(output)
+
+
+def _normalize_package_name(name: str) -> str:
+    # PyPI distribution names are compared case/separator-insensitively (PEP 503): uv's
+    # CycloneDX export always hyphenates ("pydantic-core"), but pip-licenses reports whatever
+    # separator the installed distribution's metadata actually uses ("pydantic_core") - without
+    # this normalization those two never match and a real, installed license silently reads as
+    # unresolved.
+    return name.lower().replace("_", "-")
+
+
+def python_licenses() -> dict[str, str]:
+    # No --packages filter: pip-licenses does exact name matching against the query, which
+    # breaks on the same separator mismatch this function normalizes away - simpler and more
+    # robust to list every installed distribution once and match on the normalized name.
+    output = subprocess.run(
+        [str(ROOT / "python/.venv/Scripts/pip-licenses.exe"), "--format", "json"],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    ).stdout
+    entries = json.loads(output)
+    return {_normalize_package_name(entry["Name"]): entry["License"] for entry in entries}
+
+
+def dotnet_sbom() -> dict:
+    path = COMPLIANCE_DIR / "dotnet-sbom.cyclonedx.json"
+    if not path.is_file():
+        raise SystemExit(
+            f"missing {path} - generate it first with the CycloneDX dotnet tool "
+            "(dotnet tool run cyclonedx MediaTrace.slnx -o artifacts/compliance "
+            "-fn dotnet-sbom.cyclonedx.json -F Json -ed -t)"
+        )
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def component_license_text(component: dict) -> str:
+    licenses = component.get("licenses")
+    if not licenses:
+        return "UNKNOWN"
+    parts = []
+    for entry in licenses:
+        license_obj = entry.get("license", {})
+        parts.append(license_obj.get("id") or license_obj.get("name") or "UNKNOWN")
+    return " / ".join(parts)
+
+
+def main() -> None:
+    COMPLIANCE_DIR.mkdir(parents=True, exist_ok=True)
+
+    py_sbom = python_sbom()
+    licenses_by_name = python_licenses()
+    for component in py_sbom.get("components", []):
+        license_text = licenses_by_name.get(_normalize_package_name(component["name"]))
+        if license_text:
+            component["licenses"] = [{"license": {"name": license_text}}]
+
+    net_sbom = dotnet_sbom()
+
+    merged_components = []
+    for component in py_sbom.get("components", []):
+        merged_components.append(
+            {
+                "ecosystem": "pypi",
+                "name": component["name"],
+                "version": component.get("version", "UNKNOWN"),
+                "license": component_license_text(component),
+                "purl": component.get("purl"),
+            }
+        )
+    for component in net_sbom.get("components", []):
+        merged_components.append(
+            {
+                "ecosystem": "nuget",
+                "name": component["name"],
+                "version": component.get("version", "UNKNOWN"),
+                "license": component_license_text(component),
+                "purl": component.get("purl"),
+            }
+        )
+    merged_components.sort(key=lambda c: (c["ecosystem"], c["name"].lower()))
+
+    unknown_license = [c for c in merged_components if c["license"] == "UNKNOWN"]
+
+    merged_path = COMPLIANCE_DIR / "merged-sbom.json"
+    merged_path.write_text(
+        json.dumps(
+            {
+                "pythonRuntimeDependencyCount": len(py_sbom.get("components", [])),
+                "dotnetRuntimeDependencyCount": len(net_sbom.get("components", [])),
+                "components": merged_components,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    notices_path = COMPLIANCE_DIR / "THIRD_PARTY_NOTICES.txt"
+    lines = [
+        "MediaTrace - Third-Party Notices",
+        "Generated by scripts/generate-compliance-report.py from the locked Python and .NET",
+        "runtime dependency sets actually bundled into the packaged worker and host.",
+        "",
+    ]
+    for component in merged_components:
+        lines.append(f"{component['name']} {component['version']} ({component['ecosystem']}) - {component['license']}")
+    notices_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    print(f"Wrote {merged_path} ({len(merged_components)} components)")
+    print(f"Wrote {notices_path}")
+    if unknown_license:
+        print(f"WARNING: {len(unknown_license)} components have no resolved license:", file=sys.stderr)
+        for component in unknown_license:
+            print(f"  - {component['ecosystem']}:{component['name']}@{component['version']}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

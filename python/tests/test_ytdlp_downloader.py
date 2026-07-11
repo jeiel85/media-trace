@@ -256,9 +256,7 @@ class TestExecuteErrors:
         assert "secret-token-abc123" not in str(exc_info.value)
 
     @pytest.mark.asyncio()
-    async def test_download_error_with_expiry_language_maps_to_dl_003(
-        self, tmp_path: Path
-    ) -> None:
+    async def test_download_error_with_expiry_language_maps_to_dl_003(self, tmp_path: Path) -> None:
         engine = YtDlpDownloadEngine()
         context = _make_context(tmp_path)
 

@@ -174,9 +174,7 @@ class TestRunDownloadHappyPath:
                 durationSeconds=12.5, streamCount=2, codecs=("h264", "aac"), container="mp4"
             )
 
-        monkeypatch.setattr(
-            ProtocolServer, "_select_download_engine", _select_stub(_FakeEngine())
-        )
+        monkeypatch.setattr(ProtocolServer, "_select_download_engine", _select_stub(_FakeEngine()))
         monkeypatch.setattr("mediatrace_worker.protocol.server.validate_output", _fake_validate)
 
         params = DownloadStartParams.model_validate(params_dict)
@@ -202,9 +200,7 @@ class TestRunDownloadHappyPath:
                 durationSeconds=1.0, streamCount=1, codecs=("h264",), container="mp4"
             )
 
-        monkeypatch.setattr(
-            ProtocolServer, "_select_download_engine", _select_stub(_FakeEngine())
-        )
+        monkeypatch.setattr(ProtocolServer, "_select_download_engine", _select_stub(_FakeEngine()))
         monkeypatch.setattr("mediatrace_worker.protocol.server.validate_output", _fake_validate)
 
         request = RequestEnvelope(
@@ -222,9 +218,7 @@ class TestRunDownloadHappyPath:
 
 
 class TestRunDownloadFailureModes:
-    async def test_missing_url_lease_fails_closed_with_sec001(
-        self, _lease_root: Path
-    ) -> None:
+    async def test_missing_url_lease_fails_closed_with_sec001(self, _lease_root: Path) -> None:
         server, output = await _initialized_server()
         params_dict = _download_params(_lease_root, engine="Httpx")
         params_dict["secretLeases"] = []  # strip the direct-url lease _build_download_context needs
