@@ -54,6 +54,17 @@ jobs:
         working-directory: python
         run: uv run pyright
 
+      # The browser-analyzer tests (test_media_detector, test_network_monitor,
+      # test_browser_analyzer, test_browser_manager, test_server_browser) launch a
+      # real headless Chromium via Playwright; only the chromium browser is used
+      # (browser/manager.py, core/capabilities.py). uv sync installs the Playwright
+      # package but not its browser binaries, so pytest errored at setup with
+      # "Executable doesn't exist ... chrome-headless-shell.exe". Installing chromium
+      # here also pulls the chrome-headless-shell build those tests actually launch.
+      - name: Install Playwright browser
+        working-directory: python
+        run: uv run playwright install chromium
+
       - name: Pytest
         working-directory: python
         run: uv run pytest
