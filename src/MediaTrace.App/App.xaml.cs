@@ -39,24 +39,39 @@ public partial class App : Application
             });
         }
 
-        var builder = Host.CreateApplicationBuilder();
-        ConfigureServices(builder.Services);
-        _host = builder.Build();
+        // Startup initialization runs before any window is shown, so an unhandled exception here
+        // (e.g. a missing bundled migrations directory) terminates the process silently - the user
+        // sees nothing happen. Surface any startup failure in a dialog instead of dying quietly.
+        try
+        {
+            var builder = Host.CreateApplicationBuilder();
+            ConfigureServices(builder.Services);
+            _host = builder.Build();
 
-        var migrationRunner = new MigrationRunner(_host.Services.GetRequiredService<SqliteConnectionFactory>());
-        await migrationRunner.RunMigrationsAsync(ResolveMigrationsDirectory()).ConfigureAwait(true);
+            var migrationRunner = new MigrationRunner(_host.Services.GetRequiredService<SqliteConnectionFactory>());
+            await migrationRunner.RunMigrationsAsync(ResolveMigrationsDirectory()).ConfigureAwait(true);
 
-        var scheduler = _host.Services.GetRequiredService<DownloadQueueScheduler>();
-        await scheduler.RecoverInterruptedJobsAsync(CancellationToken.None).ConfigureAwait(true);
+            var scheduler = _host.Services.GetRequiredService<DownloadQueueScheduler>();
+            await scheduler.RecoverInterruptedJobsAsync(CancellationToken.None).ConfigureAwait(true);
 
-        // MT-104 retention cleanup (09-storage-security-privacy.md section 11) - a quick,
-        // idempotent sweep on every launch is sufficient for a single-user desktop app;
-        // no separate scheduled-task infrastructure is needed.
-        var retentionCleanup = _host.Services.GetRequiredService<RetentionCleanupService>();
-        await retentionCleanup.RunAsync(CancellationToken.None).ConfigureAwait(true);
+            // MT-104 retention cleanup (09-storage-security-privacy.md section 11) - a quick,
+            // idempotent sweep on every launch is sufficient for a single-user desktop app;
+            // no separate scheduled-task infrastructure is needed.
+            var retentionCleanup = _host.Services.GetRequiredService<RetentionCleanupService>();
+            await retentionCleanup.RunAsync(CancellationToken.None).ConfigureAwait(true);
 
-        var mainWindow = _host.Services.GetRequiredService<MainWindow>();
-        mainWindow.Show();
+            var mainWindow = _host.Services.GetRequiredService<MainWindow>();
+            mainWindow.Show();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"MediaTrace failed to start / 시작에 실패했습니다.\n\n{ex.Message}\n\n{ex}",
+                "MediaTrace",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+        }
     }
 
     private static void ConfigureServices(IServiceCollection services)
@@ -123,6 +138,13 @@ public partial class App : Application
     /// </summary>
     private static string ResolvePythonProjectRoot()
     {
+        // Packaged release: the PyInstaller worker sits at <app>/worker/MediaTrace.Worker.exe.
+        // Return the app base directory so WorkerSupervisor.LocateWorker's packaged probe finds
+        // it. Checked first so a package unzipped inside a source checkout still uses its own
+        // bundled worker rather than the repo's dev worker.
+        if (File.Exists(Path.Combine(AppContext.BaseDirectory, "worker", "MediaTrace.Worker.exe")))
+            return AppContext.BaseDirectory;
+
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MediaTrace.slnx")))
             dir = dir.Parent;
@@ -138,12 +160,19 @@ public partial class App : Application
     /// </summary>
     private static string ResolveMigrationsDirectory()
     {
+        // Packaged release: build-portable-package.ps1 stages database/migrations into
+        // <app>/migrations. Prefer that when present (checked first so a package unzipped inside
+        // a source checkout still uses its own bundled migrations, not the repo's).
+        string packaged = Path.Combine(AppContext.BaseDirectory, "migrations");
+        if (Directory.Exists(packaged))
+            return packaged;
+
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MediaTrace.slnx")))
             dir = dir.Parent;
         return dir is not null
             ? Path.Combine(dir.FullName, "database", "migrations")
-            : Path.Combine(AppContext.BaseDirectory, "migrations");
+            : packaged;
     }
 
     protected override async void OnExit(ExitEventArgs e)

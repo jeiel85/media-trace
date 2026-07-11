@@ -49,6 +49,17 @@ Copy-ToolDirectory -Source $FfmpegBinDirectory -RelativeDestination 'tools/ffmpe
 Copy-ToolDirectory -Source $ChromiumChromeWin64Directory -RelativeDestination 'browsers/chromium/chrome-win64'
 Copy-ToolDirectory -Source $UvDirectory -RelativeDestination 'tools/uv'
 
+# Bundle the SQLite migrations next to the app. On an end-user machine there is no repo
+# MediaTrace.slnx above the unzipped folder, so App.ResolveMigrationsDirectory reads
+# <app>/migrations; without these files the host throws DirectoryNotFoundException at startup
+# before its window appears (i.e. the app looks like it does nothing).
+$migrationsSource = Join-Path $RepositoryRoot 'database/migrations'
+$migrationsDest = Join-Path $OutputRoot 'migrations'
+New-Item -ItemType Directory -Force -Path $migrationsDest | Out-Null
+$migrationFiles = Get-ChildItem (Join-Path $migrationsSource '*.sql') -ErrorAction SilentlyContinue
+if (-not $migrationFiles) { throw "No migration .sql files found under $migrationsSource" }
+Copy-Item $migrationFiles.FullName $migrationsDest -Force
+
 New-Item -ItemType Directory -Force -Path (Join-Path $OutputRoot 'licenses') | Out-Null
 $noticesPath = Join-Path $OutputRoot 'THIRD_PARTY_NOTICES.txt'
 if (-not (Test-Path $noticesPath)) {

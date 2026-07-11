@@ -120,7 +120,7 @@ FFmpeg/FFprobe · SQLite · framed stdio IPC · DPAPI + redaction.
 1. Download the latest **[portable ZIP release](https://github.com/jeiel85/media-trace/releases/latest)**
    (`MediaTrace-<version>-win-x64.zip`).
 2. Unzip it anywhere.
-3. Run **`MediaTrace.exe`**.
+3. Run **`MediaTrace.App.exe`**.
 
 No Python, installer or extra tools are required — the worker, FFmpeg, Chromium and uv are bundled.
 

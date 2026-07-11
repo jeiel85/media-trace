@@ -53,6 +53,14 @@ public sealed class WorkerSupervisor : IWorkerSupervisor, IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pythonProjectRoot);
 
+        // Packaged release layout: build-portable-package.ps1 stages the PyInstaller onedir worker
+        // at <app>/worker/MediaTrace.Worker.exe, and App.ResolvePythonProjectRoot passes the app
+        // base directory as pythonProjectRoot there. Probe that first; without it the packaged app
+        // never finds its worker and falls through to a system "python" that portable users lack.
+        string packagedExe = Path.Combine(pythonProjectRoot, "worker", "MediaTrace.Worker.exe");
+        if (File.Exists(packagedExe))
+            return (packagedExe, null);
+
         // MediaTrace.Worker.spec's COLLECT step names its onedir output "MediaTrace.Worker"
         // (see python/MediaTrace.Worker.spec and scripts/build-python-worker.ps1's
         // $workerDirectory), so PyInstaller writes to dist/MediaTrace.Worker/, not

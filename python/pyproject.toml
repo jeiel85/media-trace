@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mediatrace-worker"
-version = "0.1.0"
+version = "0.1.1"
 description = "Supervised private-v1 media analysis worker for MediaTrace"
 requires-python = ">=3.13,<3.14"
 license = { text = "Proprietary application code; see third-party notices for dependencies" }

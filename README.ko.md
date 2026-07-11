@@ -116,7 +116,7 @@ FFmpeg/FFprobe · SQLite · 프레임 stdio IPC · DPAPI + 마스킹.
 1. 최신 **[포터블 ZIP 릴리즈](https://github.com/jeiel85/media-trace/releases/latest)**
    (`MediaTrace-<version>-win-x64.zip`)를 내려받습니다.
 2. 원하는 위치에 압축을 풉니다.
-3. **`MediaTrace.exe`** 를 실행합니다.
+3. **`MediaTrace.App.exe`** 를 실행합니다.
 
 워커·FFmpeg·Chromium·uv가 번들되어 있어 Python·설치 프로그램·추가 도구가 필요 없습니다.
 

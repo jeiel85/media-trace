@@ -155,7 +155,7 @@ jobs:
             '- Unsigned (no code-signing certificate); Windows SmartScreen may warn on first run.'
           }
           $lines = @(
-            'Unsigned Windows 11 x64 portable build. Unzip and run MediaTrace.exe - no Python or extra tools required.'
+            'Unsigned Windows 11 x64 portable build. Unzip and run MediaTrace.App.exe - no Python or extra tools required.'
             ''
             'Bundled: PyInstaller worker ${{ steps.ver.outputs.workerVersion }}, FFmpeg ${{ steps.ffmpeg.outputs.version }} (gyan.dev GPL-3.0 build), Playwright Chromium r${{ steps.tools.outputs.chromiumRev }}, uv 0.10.0.'
             ''
