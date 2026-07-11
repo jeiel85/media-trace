@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MediaTrace — Discover, explain &amp; save the media you're authorized to access</title>
+<meta name="description" content="A local-only Windows 11 desktop app that discovers, explains and saves eligible non-DRM media from web pages using multiple independent extractors behind one auditable, protected-media-aware pipeline."/>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml"/>
+
+<!-- Open Graph / social -->
+<meta property="og:type" content="website"/>
+<meta property="og:title" content="MediaTrace — local-only media discovery for Windows"/>
+<meta property="og:description" content="Multiple independent extractors — yt-dlp, Streamlink, Playwright, HLS/DASH — behind one auditable, protected-media-aware pipeline. No cloud, no telemetry, no account."/>
+<meta property="og:image" content="assets/social-preview.png"/>
+<meta name="twitter:card" content="summary_large_image"/>
+
+<style>
+  :root{
+    --bg:#0B1020; --bg2:#0E1526; --panel:#121A2E; --panel2:#0F1728;
+    --line:rgba(148,163,184,0.14); --line-strong:rgba(129,140,248,0.30);
+    --text:#E5EAF5; --muted:#AEB8CC; --dim:#7C8AA5;
+    --accent:#7DD3FC; --accent2:#818CF8; --cyan:#22D3EE; --indigo:#4F46E5;
+    --radius:16px; --maxw:1120px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,Roboto,Helvetica,Arial,sans-serif;
+    color:var(--text); background:var(--bg); line-height:1.6;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none;}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 28px;}
+  .accent-text{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;}
+
+  /* ---- nav ---- */
+  header{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);
+    background:rgba(11,16,32,0.72);border-bottom:1px solid var(--line);}
+  nav{display:flex;align-items:center;gap:24px;height:64px;}
+  nav .brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:20px;letter-spacing:-0.02em;}
+  nav .brand img{width:30px;height:30px;}
+  nav .brand span{color:var(--accent);}
+  nav .links{margin-left:auto;display:flex;align-items:center;gap:26px;font-size:15px;color:var(--muted);}
+  nav .links a:hover{color:var(--text);}
+  .btn{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:15px;border-radius:11px;padding:10px 18px;transition:.15s;white-space:nowrap;}
+  .btn-primary{background:linear-gradient(120deg,var(--indigo),#0891B2);color:#fff;box-shadow:0 8px 24px rgba(79,70,229,0.35);}
+  .btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px);}
+  .btn-ghost{border:1px solid var(--line-strong);color:var(--text);}
+  .btn-ghost:hover{background:rgba(129,140,248,0.08);}
+  @media(max-width:720px){nav .links a.hide-sm{display:none;}}
+
+  /* ---- hero ---- */
+  .hero{position:relative;padding:84px 0 72px;overflow:hidden;}
+  .hero::before{content:"";position:absolute;inset:0;z-index:-2;
+    background:
+      radial-gradient(820px 480px at 85% -8%,rgba(6,182,212,0.18),transparent 60%),
+      radial-gradient(720px 560px at 0% 110%,rgba(79,70,229,0.24),transparent 55%),
+      linear-gradient(160deg,#0B1020,#0E1526 55%,#0B1020);}
+  .hero::after{content:"";position:absolute;inset:0;z-index:-1;
+    background-image:linear-gradient(rgba(148,163,184,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,0.05) 1px,transparent 1px);
+    background-size:46px 46px;mask-image:radial-gradient(circle at 50% 30%,#000 50%,transparent 100%);}
+  .hero-grid{display:grid;grid-template-columns:1.1fr 0.9fr;gap:48px;align-items:center;}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--accent);
+    border:1px solid rgba(147,197,253,0.3);background:rgba(59,130,246,0.07);border-radius:999px;padding:6px 14px;margin-bottom:22px;}
+  .hero h1{font-size:clamp(34px,5vw,54px);line-height:1.08;font-weight:800;letter-spacing:-0.03em;color:#F8FAFF;}
+  .hero p.lead{margin-top:22px;font-size:19px;color:var(--muted);max-width:560px;}
+  .hero .cta{margin-top:32px;display:flex;flex-wrap:wrap;gap:14px;}
+  .hero .meta{margin-top:20px;font-size:13.5px;color:var(--dim);}
+  @media(max-width:900px){.hero-grid{grid-template-columns:1fr;}.hero .visual{order:-1;max-width:520px;}}
+
+  /* pipeline card (hero visual) */
+  .card{background:linear-gradient(180deg,rgba(20,28,48,0.92),rgba(13,19,34,0.94));
+    border:1px solid var(--line-strong);border-radius:20px;padding:24px;
+    box-shadow:0 30px 80px rgba(3,7,18,0.55),inset 0 1px 0 rgba(255,255,255,0.05);}
+  .card h3{font-size:14px;font-weight:700;color:#C7D2FE;letter-spacing:.02em;}
+  .card .url{font-size:12.5px;color:var(--dim);margin:4px 0 18px;font-family:"Cascadia Code",Consolas,monospace;}
+  .stage{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:14.5px;color:#CBD5E1;}
+  .stage+.stage{border-top:1px solid rgba(148,163,184,0.09);}
+  .st{width:21px;height:21px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none;}
+  .st.ok{background:rgba(34,211,238,0.15);color:var(--cyan);border:1px solid rgba(34,211,238,0.5);}
+  .st.run{background:rgba(129,140,248,0.16);color:#A5B4FC;border:1px solid rgba(129,140,248,0.6);animation:pulse 1.6s ease-in-out infinite;}
+  .st.idle{background:rgba(100,116,139,0.1);color:#475569;border:1px solid rgba(100,116,139,0.3);}
+  .stage .muted{color:var(--dim);font-size:12.5px;margin-left:auto;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(129,140,248,0.5);}50%{box-shadow:0 0 0 6px rgba(129,140,248,0);}}
+
+  /* ---- generic section ---- */
+  section{padding:76px 0;}
+  .section-head{max-width:680px;margin:0 auto 48px;text-align:center;}
+  .section-head .kicker{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent2);}
+  .section-head h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;letter-spacing:-0.02em;margin-top:12px;color:#F4F7FF;}
+  .section-head p{margin-top:14px;color:var(--muted);font-size:17px;}
+
+  /* features */
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+  @media(max-width:900px){.features{grid-template-columns:1fr;}}
+  .feature{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px;transition:.18s;}
+  .feature:hover{border-color:var(--line-strong);transform:translateY(-3px);background:var(--panel2);}
+  .feature .ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;
+    background:linear-gradient(135deg,rgba(79,70,229,0.25),rgba(6,182,212,0.18));border:1px solid var(--line-strong);margin-bottom:16px;}
+  .feature h3{font-size:18px;font-weight:700;margin-bottom:8px;color:#EEF2FF;}
+  .feature p{color:var(--muted);font-size:15px;}
+
+  /* pipeline steps */
+  .steps{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:2px;}
+  .step{display:flex;gap:20px;padding:20px 0;border-bottom:1px solid var(--line);}
+  .step:last-child{border-bottom:0;}
+  .step .n{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:750;
+    background:rgba(129,140,248,0.12);border:1px solid var(--line-strong);color:var(--accent);}
+  .step h3{font-size:17px;font-weight:700;color:#EEF2FF;}
+  .step p{color:var(--muted);font-size:15px;margin-top:3px;}
+  .step code{font-family:"Cascadia Code",Consolas,monospace;font-size:13px;background:rgba(148,163,184,0.1);padding:1px 7px;border-radius:6px;color:#C7D2FE;}
+
+  /* boundaries */
+  .bound{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px;margin:0 auto;}
+  @media(max-width:760px){.bound{grid-template-columns:1fr;}}
+  .bound .col{border-radius:var(--radius);padding:26px;border:1px solid var(--line);}
+  .bound .yes{background:linear-gradient(180deg,rgba(6,182,212,0.06),transparent);}
+  .bound .no{background:linear-gradient(180deg,rgba(244,63,94,0.06),transparent);border-color:rgba(244,63,94,0.18);}
+  .bound h3{font-size:17px;font-weight:750;margin-bottom:16px;display:flex;align-items:center;gap:9px;}
+  .bound ul{list-style:none;display:flex;flex-direction:column;gap:11px;}
+  .bound li{display:flex;gap:10px;font-size:15px;color:var(--muted);}
+  .bound li b{color:var(--cyan);flex:none;} .bound .no li b{color:#FB7185;}
+
+  /* stack */
+  .stack{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:840px;margin:0 auto;}
+  .stack .pill{border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:11px 16px;font-size:14.5px;color:#D6DEEE;}
+  .stack .pill b{color:#fff;font-weight:700;}
+
+  /* download */
+  .download{position:relative;overflow:hidden;border-radius:24px;margin:0 auto;max-width:var(--maxw);
+    background:radial-gradient(700px 320px at 50% -30%,rgba(79,70,229,0.35),transparent),linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line-strong);padding:56px 32px;text-align:center;}
+  .download h2{font-size:clamp(26px,3.4vw,34px);font-weight:800;letter-spacing:-0.02em;color:#F6F8FF;}
+  .download p{color:var(--muted);margin-top:14px;font-size:17px;}
+  .download .cta{margin-top:28px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;}
+  .notice{margin-top:26px;font-size:13.5px;color:var(--dim);max-width:620px;margin-left:auto;margin-right:auto;
+    border-top:1px solid var(--line);padding-top:18px;}
+  .notice b{color:var(--muted);}
+
+  /* footer */
+  footer{border-top:1px solid var(--line);margin-top:76px;padding:40px 0;}
+  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between;color:var(--dim);font-size:14px;}
+  .foot .brand{display:flex;align-items:center;gap:9px;font-weight:700;color:var(--text);}
+  .foot .brand img{width:22px;height:22px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#top"><img src="assets/logo.svg" alt="MediaTrace"/>Media<span>Trace</span></a>
+      <div class="links">
+        <a href="#features" class="hide-sm">Features</a>
+        <a href="#pipeline" class="hide-sm">Pipeline</a>
+        <a href="#boundaries" class="hide-sm">Boundaries</a>
+        <a href="https://github.com/jeiel85/media-trace" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-primary" href="#download">Download</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow">● Windows 11 · local-only · non-DRM only</div>
+        <h1>Discover, explain &amp; <span class="accent-text">save the media</span> you're authorized to access.</h1>
+        <p class="lead">MediaTrace is a local desktop tool that finds eligible media on a web page, explains what it found and why, and saves it — running several independent extractors behind one auditable pipeline.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#download">↓ Download for Windows</a>
+          <a class="btn btn-ghost" href="https://github.com/jeiel85/media-trace" target="_blank" rel="noopener">View on GitHub</a>
+        </div>
+        <p class="meta">Portable ZIP · no installer · no Python or extra tools required.</p>
+      </div>
+      <div class="visual">
+        <div class="card">
+          <h3>Analysis pipeline</h3>
+          <div class="url">https://example.com/watch?v=…</div>
+          <div class="stage"><span class="st ok">✓</span>URL validation<span class="muted">passed</span></div>
+          <div class="stage"><span class="st ok">✓</span>yt-dlp probe<span class="muted">1 candidate</span></div>
+          <div class="stage"><span class="st ok">✓</span>Static inspection<span class="muted">2 found</span></div>
+          <div class="stage"><span class="st run">●</span>Browser monitoring<span class="muted">watching…</span></div>
+          <div class="stage"><span class="st idle">○</span>Candidate ranking<span class="muted"></span></div>
+          <div class="stage"><span class="st idle">○</span>Manifest inspection<span class="muted"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker">What it does</div>
+        <h2>One pipeline, many independent extractors</h2>
+        <p>No single library sees everything. MediaTrace fuses evidence from several engines and tells you where each candidate came from.</p>
+      </div>
+      <div class="features">
+        <div class="feature"><div class="ic">🔎</div><h3>Multi-engine analysis</h3><p>yt-dlp and Streamlink run through their Python APIs with app-owned options, then static HTML/JSON parsing adds more candidates — each tagged with the engine that found it.</p></div>
+        <div class="feature"><div class="ic">🌐</div><h3>Browser-assisted discovery</h3><p>An optional headed Playwright session with a MediaTrace-owned Chromium profile observes requests, responses, frames and media elements while you play the target.</p></div>
+        <div class="feature"><div class="ic">🧬</div><h3>Manifest inspection</h3><p>HLS and DASH manifests are parsed for variants, audio groups, subtitles, codecs, bandwidth and live/VOD status — so you understand the stream before saving.</p></div>
+        <div class="feature"><div class="ic">🛡️</div><h3>Protected-media aware</h3><p>HLS encryption, DASH ContentProtection, EME calls and license traffic mark a candidate protected and disable download eligibility. DRM is never bypassed.</p></div>
+        <div class="feature"><div class="ic">🔒</div><h3>Local-only &amp; private</h3><p>No cloud backend, no telemetry, no ads, no account. State lives in a local SQLite database; exact URLs stay in secret-scoped memory and are redacted from logs.</p></div>
+        <div class="feature"><div class="ic">📦</div><h3>Portable, one folder</h3><p>A self-contained package bundles the worker, FFmpeg, Chromium and uv. Unzip and run <code>MediaTrace.exe</code> — nothing else to install.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PIPELINE -->
+  <section id="pipeline" style="background:linear-gradient(180deg,transparent,rgba(14,21,38,0.6),transparent);">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker">How it works</div>
+        <h2>From a URL to a saved file</h2>
+        <p>Every stage emits typed start, progress, evidence, completion and failure events — and any stage can be cancelled cleanly.</p>
+      </div>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><div><h3>Validate &amp; preflight</h3><p>One HTTP/HTTPS page URL per job. <code>file:</code>, <code>javascript:</code>, <code>data:</code> and <code>blob:</code> roots are rejected; the original URL is preserved as the immutable source.</p></div></div>
+        <div class="step"><div class="n">2</div><div><h3>Probe with open-source engines</h3><p>yt-dlp (download=false) then Streamlink run as independent extractor paths; failures fall through to the next stage instead of aborting.</p></div></div>
+        <div class="step"><div class="n">3</div><div><h3>Static + browser analysis</h3><p>Bounded static parsing inspects <code>&lt;video&gt;</code>/Open Graph/JSON-LD/initial-state blocks; an optional headed browser watches live playback for what static analysis can't see.</p></div></div>
+        <div class="step"><div class="n">4</div><div><h3>Fuse, rank &amp; inspect manifests</h3><p>Equivalent candidates from multiple engines merge deterministically with full provenance, then HLS/DASH manifests are expanded into variants and tracks.</p></div></div>
+        <div class="step"><div class="n">5</div><div><h3>Plan &amp; download</h3><p>A download starts only from an immutable plan snapshot. FFmpeg finalizes the output; container vs. codec compatibility is shown up front.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOUNDARIES -->
+  <section id="boundaries">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker">Scope</div>
+        <h2>Built for authorized, non-DRM media</h2>
+        <p>MediaTrace has a deliberately narrow boundary. It helps you save what you can already legitimately play — nothing more.</p>
+      </div>
+      <div class="bound">
+        <div class="col yes">
+          <h3>✓ What it does</h3>
+          <ul>
+            <li><b>›</b> Analyze media you're authorized to access in a MediaTrace-owned browser profile</li>
+            <li><b>›</b> Explain each candidate: source type, evidence, provenance and protection status</li>
+            <li><b>›</b> Save eligible non-DRM direct files, HLS and DASH streams</li>
+            <li><b>›</b> Keep everything local, redacted and auditable</li>
+          </ul>
+        </div>
+        <div class="col no">
+          <h3>✕ What it will not do</h3>
+          <ul>
+            <li><b>›</b> Bypass DRM or decrypt protected media</li>
+            <li><b>›</b> Solve CAPTCHA or defeat anti-bot systems</li>
+            <li><b>›</b> Circumvent paywalls, authentication or access controls</li>
+            <li><b>›</b> Import browser credentials or crawl playlists by default</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STACK -->
+  <section style="padding-top:0;">
+    <div class="wrap">
+      <div class="section-head">
+        <div class="kicker">Under the hood</div>
+        <h2>A trusted host, a replaceable worker</h2>
+        <p>A WPF/.NET host owns durable state and policy; a supervised Python worker owns change-heavy extraction. A worker crash can't corrupt the host or database.</p>
+      </div>
+      <div class="stack">
+        <div class="pill"><b>WPF</b> · .NET 10</div>
+        <div class="pill"><b>Python</b> 3.13 worker</div>
+        <div class="pill"><b>yt-dlp</b></div>
+        <div class="pill"><b>Streamlink</b></div>
+        <div class="pill"><b>Playwright</b> Chromium</div>
+        <div class="pill"><b>FFmpeg</b> / FFprobe</div>
+        <div class="pill"><b>SQLite</b></div>
+        <div class="pill">framed <b>stdio IPC</b></div>
+        <div class="pill"><b>DPAPI</b> · redaction</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD -->
+  <section id="download">
+    <div class="wrap">
+      <div class="download">
+        <h2>Get MediaTrace for Windows 11</h2>
+        <p>Download the portable package, unzip it, and run <code>MediaTrace.exe</code>. No Python, no installer, no extra tools.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/jeiel85/media-trace/releases/latest" target="_blank" rel="noopener">↓ Download latest release</a>
+          <a class="btn btn-ghost" href="https://github.com/jeiel85/media-trace/releases" target="_blank" rel="noopener">All releases</a>
+        </div>
+        <p class="notice">
+          <b>Windows 11 x64 only.</b> The build is <b>unsigned</b> — SmartScreen may warn on first run.
+          This release bundles the GPL full FFmpeg build; an LGPL/shared build is required before any public redistribution.
+          Use MediaTrace only with media you are authorized to access.
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div class="brand"><img src="assets/logo.svg" alt=""/>MediaTrace</div>
+    <div>Local-only media discovery for Windows · non-DRM, authorized use only</div>
+    <div><a href="https://github.com/jeiel85/media-trace" target="_blank" rel="noopener" style="color:var(--accent);">github.com/jeiel85/media-trace</a></div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1280px; height:640px; }
+  body{
+    font-family:"Segoe UI",-apple-system,system-ui,Roboto,sans-serif;
+    background:
+      radial-gradient(900px 520px at 82% -10%, rgba(6,182,212,0.20), transparent 60%),
+      radial-gradient(760px 620px at 8% 120%, rgba(79,70,229,0.28), transparent 55%),
+      linear-gradient(150deg,#0B1020 0%,#0E1526 45%,#0B1020 100%);
+    color:#E5EAF5; overflow:hidden; position:relative;
+  }
+  /* faint grid */
+  .grid{position:absolute;inset:0;
+    background-image:linear-gradient(rgba(148,163,184,0.06) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(148,163,184,0.06) 1px,transparent 1px);
+    background-size:44px 44px; mask-image:radial-gradient(circle at 50% 40%,#000 55%,transparent 100%);}
+  .wrap{position:absolute;inset:0;display:flex;padding:64px 72px;gap:40px;}
+  .left{flex:1.15;display:flex;flex-direction:column;justify-content:center;}
+  .right{flex:1;display:flex;align-items:center;justify-content:center;}
+
+  .brand{display:flex;align-items:center;gap:16px;margin-bottom:30px;}
+  .brand .name{font-size:32px;font-weight:750;letter-spacing:-0.02em;}
+  .brand .name b{color:#fff;} .brand .name span{color:#7DD3FC;}
+  .pill{margin-left:6px;font-size:13px;font-weight:600;color:#93C5FD;
+    border:1px solid rgba(147,197,253,0.35);border-radius:999px;padding:5px 12px;background:rgba(59,130,246,0.08);}
+
+  h1{font-size:52px;line-height:1.08;font-weight:800;letter-spacing:-0.025em;color:#F8FAFF;max-width:640px;}
+  h1 .accent{background:linear-gradient(90deg,#7DD3FC,#818CF8);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  p.sub{margin-top:22px;font-size:20px;line-height:1.5;color:#AEB8CC;max-width:600px;}
+
+  .chips{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px;}
+  .chip{font-size:15px;font-weight:600;color:#CBD5E1;border:1px solid rgba(148,163,184,0.22);
+    border-radius:10px;padding:9px 14px;background:rgba(148,163,184,0.06);display:flex;align-items:center;gap:8px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:#22D3EE;box-shadow:0 0 10px #22D3EE;}
+
+  /* right-side product card: stage timeline mock */
+  .card{width:420px;background:linear-gradient(180deg,rgba(20,28,48,0.92),rgba(13,19,34,0.92));
+    border:1px solid rgba(129,140,248,0.28);border-radius:20px;padding:26px 26px 30px;
+    box-shadow:0 30px 80px rgba(3,7,18,0.6),inset 0 1px 0 rgba(255,255,255,0.05);}
+  .card h3{font-size:15px;font-weight:700;color:#C7D2FE;letter-spacing:0.02em;margin-bottom:4px;}
+  .card .url{font-size:13px;color:#64748B;margin-bottom:20px;font-family:"Cascadia Code",Consolas,monospace;}
+  .stage{display:flex;align-items:center;gap:13px;padding:11px 0;font-size:15px;color:#CBD5E1;}
+  .stage + .stage{border-top:1px solid rgba(148,163,184,0.10);}
+  .st{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none;}
+  .ok{background:rgba(34,211,238,0.15);color:#22D3EE;border:1px solid rgba(34,211,238,0.5);}
+  .run{background:rgba(129,140,248,0.16);color:#A5B4FC;border:1px solid rgba(129,140,248,0.6);}
+  .idle{background:rgba(100,116,139,0.10);color:#475569;border:1px solid rgba(100,116,139,0.3);}
+  .stage .muted{color:#64748B;font-size:13px;margin-left:auto;}
+  .run-label{color:#C7D2FE;}
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="wrap">
+    <div class="left">
+      <div class="brand">
+        <img src="logo.svg" width="52" height="52" alt=""/>
+        <div class="name"><b>Media</b><span>Trace</span></div>
+        <div class="pill">Windows 11 · local-only</div>
+      </div>
+      <h1>Discover, explain &amp; <span class="accent">save the media</span> you're authorized to access.</h1>
+      <p class="sub">A desktop app that runs multiple independent extractors — yt-dlp, Streamlink, Playwright, HLS/DASH — behind one auditable, protected-media-aware pipeline.</p>
+      <div class="chips">
+        <div class="chip"><span class="dot"></span>No cloud</div>
+        <div class="chip"><span class="dot"></span>No telemetry</div>
+        <div class="chip"><span class="dot"></span>No account</div>
+        <div class="chip"><span class="dot"></span>Portable · no install</div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="card">
+        <h3>Analysis pipeline</h3>
+        <div class="url">https://example.com/watch?v=…</div>
+        <div class="stage"><span class="st ok">✓</span>URL validation<span class="muted">passed</span></div>
+        <div class="stage"><span class="st ok">✓</span>yt-dlp probe<span class="muted">1 candidate</span></div>
+        <div class="stage"><span class="st ok">✓</span>Static inspection<span class="muted">2 found</span></div>
+        <div class="stage"><span class="st run">●</span><span class="run-label">Browser monitoring</span><span class="muted">watching…</span></div>
+        <div class="stage"><span class="st idle">○</span>Candidate ranking<span class="muted"></span></div>
+        <div class="stage"><span class="st idle">○</span>Manifest inspection<span class="muted"></span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
