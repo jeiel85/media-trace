@@ -1,0 +1,154 @@
+name: Release
+
+# Builds the unsigned Windows x64 portable package (self-contained WPF host + PyInstaller
+# worker + bundled FFmpeg/Chromium/uv, laid out per 13-packaging-and-toolchain.md) and
+# publishes it as a GitHub pre-release. Triggered by pushing a vX.Y.Z tag, or manually via
+# workflow_dispatch with a tag input (handy for dry-running the pipeline on a throwaway tag).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve release tag and versions
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+') { throw "Tag '$tag' must look like vX.Y.Z (optionally with a -suffix)." }
+          $version = $tag.TrimStart('v')
+          $workerVersion = (Select-String -Path python/pyproject.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          if (-not $workerVersion) { throw 'Could not read worker version from python/pyproject.toml.' }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "workerVersion=$workerVersion"
+          Write-Output "Releasing $tag (package version $version, worker $workerVersion)"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: python/.python-version
+
+      # build-python-worker.ps1 enforces exactly uv 0.10.0 (the locked build tool); pin it here.
+      - name: Install uv 0.10.0
+        uses: astral-sh/setup-uv@v8.3.2
+        with:
+          version: "0.10.0"
+
+      # Chromium is needed twice: for the worker build's pytest gate (browser-analyzer tests)
+      # and as the staged browser in the package. Browsers install to %LOCALAPPDATA%\ms-playwright
+      # (outside the venv), so they survive build-python-worker.ps1's own `uv sync`.
+      - name: Install Playwright Chromium
+        working-directory: python
+        shell: pwsh
+        run: |
+          uv sync --frozen --all-groups
+          uv run --no-sync playwright install chromium
+
+      - name: Build Python worker (PyInstaller onedir + gates + smoke test)
+        shell: pwsh
+        run: ./scripts/build-python-worker.ps1
+
+      - name: Download FFmpeg (gyan.dev GPL build)
+        id: ffmpeg
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ffmpegVersion = '8.1.2'
+          $asset = "ffmpeg-$ffmpegVersion-full_build.zip"
+          $dir = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          gh release download $ffmpegVersion --repo GyanD/codexffmpeg --pattern $asset --dir $dir
+          Expand-Archive (Join-Path $dir $asset) -DestinationPath (Join-Path $dir 'extract') -Force
+          $bin = (Get-ChildItem (Join-Path $dir 'extract') -Recurse -Directory -Filter 'bin' | Select-Object -First 1).FullName
+          if (-not (Test-Path (Join-Path $bin 'ffmpeg.exe'))) { throw "ffmpeg.exe not found under $bin" }
+          if (-not (Test-Path (Join-Path $bin 'ffprobe.exe'))) { throw "ffprobe.exe not found under $bin" }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "bin=$bin"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$ffmpegVersion"
+
+      - name: Resolve staged Chromium and uv locations
+        id: tools
+        shell: pwsh
+        run: |
+          $chromium = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'ms-playwright') -Directory -Filter 'chromium-*' | Select-Object -First 1
+          if (-not $chromium) { throw 'Playwright chromium build not found under ms-playwright.' }
+          $rev = $chromium.Name -replace '^chromium-', ''
+          $chromeWin64 = Join-Path $chromium.FullName 'chrome-win64'
+          if (-not (Test-Path (Join-Path $chromeWin64 'chrome.exe'))) { throw "chrome.exe not found under $chromeWin64" }
+          # Stage uv into a dedicated directory (the whole install dir may be a shared bin
+          # folder); the package only needs tools/uv/uv.exe (+uvx.exe).
+          $uvSrc = (Get-Command uv).Source
+          $uvDir = Join-Path $env:RUNNER_TEMP 'uv-stage'
+          New-Item -ItemType Directory -Force -Path $uvDir | Out-Null
+          Copy-Item $uvSrc (Join-Path $uvDir 'uv.exe') -Force
+          $uvxSrc = Join-Path (Split-Path $uvSrc -Parent) 'uvx.exe'
+          if (Test-Path $uvxSrc) { Copy-Item $uvxSrc (Join-Path $uvDir 'uvx.exe') -Force }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "chromeWin64=$chromeWin64"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "chromiumRev=$rev"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "uvDir=$uvDir"
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          ./scripts/build-portable-package.ps1 `
+            -PythonWorkerDirectory (Join-Path (Get-Location) 'artifacts/python-worker/worker') `
+            -PythonWorkerVersion '${{ steps.ver.outputs.workerVersion }}' `
+            -FfmpegBinDirectory '${{ steps.ffmpeg.outputs.bin }}' `
+            -FfmpegVersion '${{ steps.ffmpeg.outputs.version }}' `
+            -ChromiumChromeWin64Directory '${{ steps.tools.outputs.chromeWin64 }}' `
+            -ChromiumRevision '${{ steps.tools.outputs.chromiumRev }}' `
+            -UvDirectory '${{ steps.tools.outputs.uvDir }}' `
+            -UvVersion '0.10.0'
+
+      - name: Zip portable package
+        id: zip
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP ('MediaTrace-{0}-win-x64.zip' -f '${{ steps.ver.outputs.version }}')
+          Compress-Archive -Path 'artifacts/portable-package/MediaTrace' -DestinationPath $zip -Force
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "path=$zip"
+
+      - name: Upload package as build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: MediaTrace-${{ steps.ver.outputs.version }}-win-x64
+          path: ${{ steps.zip.outputs.path }}
+          if-no-files-found: error
+
+      - name: Create GitHub pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $lines = @(
+            'Unsigned Windows 11 x64 portable build. Unzip and run MediaTrace.exe - no Python or extra tools required.'
+            ''
+            'Bundled: PyInstaller worker ${{ steps.ver.outputs.workerVersion }}, FFmpeg ${{ steps.ffmpeg.outputs.version }} (gyan.dev GPL-3.0 build), Playwright Chromium r${{ steps.tools.outputs.chromiumRev }}, uv 0.10.0.'
+            ''
+            '- Pre-release, unsigned (no code-signing certificate); Windows SmartScreen may warn on first run.'
+            '- FFmpeg is the GPL full build; per ADR-0009 a shared/LGPL build is required before any public redistribution.'
+            '- THIRD_PARTY_NOTICES.txt is a placeholder pending MT-133 (merged SBOM notices).'
+          )
+          $notes = $lines -join "`n"
+          gh release create '${{ steps.ver.outputs.tag }}' '${{ steps.zip.outputs.path }}' `
+            --title 'MediaTrace ${{ steps.ver.outputs.tag }}' `
+            --notes $notes `
+            --prerelease
