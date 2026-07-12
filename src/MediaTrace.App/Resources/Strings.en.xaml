@@ -40,4 +40,10 @@
   <s:String x:Key="ColumnHostPatterns">Matched hosts</s:String>
   <s:String x:Key="ColumnValidation">Validation</s:String>
   <s:String x:Key="ColumnSourcePath">Source path</s:String>
+  <s:String x:Key="UpdateAvailableTitle">A new version is ready</s:String>
+  <s:String x:Key="UpdateNow">Update now</s:String>
+  <s:String x:Key="SkipThisVersion">Skip this version</s:String>
+  <s:String x:Key="UpdateStatusDownloading">Downloading…</s:String>
+  <s:String x:Key="UpdateStatusPreparing">Preparing to install…</s:String>
+  <s:String x:Key="UpdateErrorGeneric">Update failed. Please try again later.</s:String>
 </ResourceDictionary>

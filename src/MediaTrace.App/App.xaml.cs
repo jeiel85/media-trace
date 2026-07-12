@@ -2,7 +2,9 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using MediaTrace.App.Services;
 using MediaTrace.App.ViewModels;
+using MediaTrace.App.Views;
 using MediaTrace.Downloads;
 using MediaTrace.Downloads.Diagnostics;
 using MediaTrace.Persistence;
@@ -62,6 +64,10 @@ public partial class App : Application
 
             var mainWindow = _host.Services.GetRequiredService<MainWindow>();
             mainWindow.Show();
+
+            // Non-blocking: probe GitHub for a newer release and, if found, prompt. Never allowed to
+            // disrupt startup, so it runs after the window is up and swallows its own failures.
+            _ = CheckForUpdatesAsync(mainWindow);
         }
         catch (Exception ex)
         {
@@ -71,6 +77,58 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    /// <summary>
+    /// Checks GitHub for a newer release and shows the update modal if one is available and not skipped.
+    /// The whole flow is best-effort: any failure (offline, private-repo 404, etc.) is swallowed so the
+    /// app keeps running normally. Wired to the download+apply flow only when the user opts in.
+    /// </summary>
+    private static async Task CheckForUpdatesAsync(Window owner)
+    {
+        try
+        {
+            // Let the main window settle before competing for the network/UI thread.
+            await Task.Delay(TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+
+            var info = await UpdateService.CheckForUpdateAsync().ConfigureAwait(true);
+            if (info is null) return;
+            if (string.Equals(UpdateService.GetSkippedVersion(), info.Tag, StringComparison.OrdinalIgnoreCase)) return;
+
+            string Str(string key, string fallback) =>
+                Current.TryFindResource(key) as string ?? fallback;
+
+            var dialog = new UpdateDialog(
+                $"MediaTrace {info.Tag}",
+                info.ReleaseNotes,
+                onSkip: () => UpdateService.SkipVersion(info.Tag))
+            {
+                Owner = owner,
+            };
+
+            dialog.OnUpdateRequested += async () =>
+            {
+                try
+                {
+                    dialog.UpdateProgress(0, Str("UpdateStatusDownloading", "Downloading…"));
+                    var zip = await UpdateService.DownloadZipAsync(info.ZipUrl,
+                        pc => dialog.UpdateProgress(pc, Str("UpdateStatusDownloading", "Downloading…"))).ConfigureAwait(true);
+                    dialog.UpdateProgress(100, Str("UpdateStatusPreparing", "Preparing to install…"));
+                    UpdateService.ApplyUpdateAndRestart(zip);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[update] apply failed: {ex}");
+                    dialog.ShowError(Str("UpdateErrorGeneric", "Update failed. Please try again later."));
+                }
+            };
+
+            _ = dialog.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[update] check failed: {ex}");
         }
     }
 

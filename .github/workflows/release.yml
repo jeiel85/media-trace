@@ -126,7 +126,8 @@ jobs:
             -ChromiumChromeWin64Directory '${{ steps.tools.outputs.chromeWin64 }}' `
             -ChromiumRevision '${{ steps.tools.outputs.chromiumRev }}' `
             -UvDirectory '${{ steps.tools.outputs.uvDir }}' `
-            -UvVersion '0.10.0'
+            -UvVersion '0.10.0' `
+            -AppVersion '${{ steps.ver.outputs.version }}'
 
       - name: Zip portable package
         id: zip

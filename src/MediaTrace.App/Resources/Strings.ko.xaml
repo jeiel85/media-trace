@@ -40,4 +40,10 @@
   <s:String x:Key="ColumnHostPatterns">일치 호스트</s:String>
   <s:String x:Key="ColumnValidation">검증 결과</s:String>
   <s:String x:Key="ColumnSourcePath">원본 경로</s:String>
+  <s:String x:Key="UpdateAvailableTitle">새로운 버전이 준비되었습니다</s:String>
+  <s:String x:Key="UpdateNow">지금 업데이트</s:String>
+  <s:String x:Key="SkipThisVersion">이 버전 건너뛰기</s:String>
+  <s:String x:Key="UpdateStatusDownloading">다운로드 중…</s:String>
+  <s:String x:Key="UpdateStatusPreparing">설치 준비 중…</s:String>
+  <s:String x:Key="UpdateErrorGeneric">업데이트에 실패했습니다. 잠시 후 다시 시도해 주세요.</s:String>
 </ResourceDictionary>

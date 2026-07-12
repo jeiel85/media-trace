@@ -8,6 +8,10 @@ param(
     [Parameter(Mandatory)] [string]$ChromiumRevision,
     [Parameter(Mandatory)] [string]$UvDirectory,
     [Parameter(Mandatory)] [string]$UvVersion,
+    # Assembly version stamped into MediaTrace.App.exe so the running build reports the version it
+    # actually shipped (the update check reads Assembly.Version). The release workflow passes the tag
+    # version; when omitted the csproj <Version> default (dev builds) is used.
+    [string]$AppVersion = '',
     [string]$RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')),
     [string]$OutputRoot = (Join-Path $RepositoryRoot 'artifacts/portable-package/MediaTrace')
 )
@@ -29,8 +33,9 @@ Remove-Item -Recurse -Force $publishDir -ErrorAction SilentlyContinue
 # RID-agnostic packages.lock.json doesn't list, which trips RestoreLockedMode (enabled
 # when CI=true, see Directory.Build.props). Relax locked mode for this publish only; the
 # non-RID packages still resolve to their locked versions and the committed lock stays put.
+$versionArgs = if ($AppVersion) { @("-p:Version=$AppVersion") } else { @() }
 dotnet publish (Join-Path $RepositoryRoot 'src/MediaTrace.App/MediaTrace.App.csproj') `
-    -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=false -o $publishDir
+    -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=false @versionArgs -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
 Write-Output "Assembling portable package at $OutputRoot ..."

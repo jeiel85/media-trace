@@ -28,6 +28,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Assembly version the update check reads via Assembly.GetName().Version to compare
+         against GitHub release tags. Without this it defaulted to 1.0.0 and every real
+         release (v0.x.y) looked older, so the updater never offered anything. The release
+         workflow overrides this with the tag version (-p:Version) so a packaged build always
+         reports the version it actually shipped. Bump this dev default per release. -->
+    <Version>0.2.0</Version>
   </PropertyGroup>
 
 </Project>
