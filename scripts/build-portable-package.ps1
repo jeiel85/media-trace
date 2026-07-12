@@ -33,7 +33,10 @@ Remove-Item -Recurse -Force $publishDir -ErrorAction SilentlyContinue
 # RID-agnostic packages.lock.json doesn't list, which trips RestoreLockedMode (enabled
 # when CI=true, see Directory.Build.props). Relax locked mode for this publish only; the
 # non-RID packages still resolve to their locked versions and the committed lock stays put.
-$versionArgs = if ($AppVersion) { @("-p:Version=$AppVersion") } else { @() }
+# [string[]] is required: PowerShell unwraps a single-element array to a scalar string, and
+# splatting a string (@versionArgs) enumerates it character-by-character, so dotnet received
+# "- p : V e r s i o n = 0 . 2 . 0" and MSBuild failed with MSB1001. The cast keeps it an array.
+[string[]]$versionArgs = if ($AppVersion) { @("-p:Version=$AppVersion") } else { @() }
 dotnet publish (Join-Path $RepositoryRoot 'src/MediaTrace.App/MediaTrace.App.csproj') `
     -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=false @versionArgs -o $publishDir
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
