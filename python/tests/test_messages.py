@@ -9,6 +9,7 @@ from mediatrace_worker.protocol.messages import (
     ENVELOPE_ADAPTER,
     HOST_ENVELOPE_ADAPTER,
     CancelEnvelope,
+    DownloadStartParams,
     EventEnvelope,
     RequestEnvelope,
     ResponseEnvelope,
@@ -184,3 +185,45 @@ def test_worker_initialize_params_rejects_reversed_range() -> None:
 def test_response_rejects_extra_fields() -> None:
     with pytest.raises(ValidationError):
         ResponseEnvelope(protocol="1.0", id="r1", result={}, error=None, sneaky=True)  # type: ignore[call-arg]
+
+
+def _download_start_params(temporary_relative_file_name: str) -> dict[str, object]:
+    return {
+        "schemaVersion": 1,
+        "operationId": "dl-1",
+        "planId": "00000000-0000-4000-8000-000000000001",
+        "engine": "Httpx",
+        "jobDirectoryLease": {
+            "leaseId": "00000000-0000-4000-8000-000000000002",
+            "purpose": "job-directory",
+            "expiresAtUtc": "2099-01-01T00:00:00Z",
+            "accessMode": "WriteJobDirectory",
+            "expectedContentType": "application/octet-stream",
+        },
+        "temporaryRelativeFileName": temporary_relative_file_name,
+        "secretLeases": [],
+        "limits": {"timeoutSeconds": 30, "stdoutBytes": 8192, "stderrBytes": 8192},
+    }
+
+
+@pytest.mark.parametrize("name", ["output.part", "sub/output.part", r"sub\output.part"])
+def test_download_start_accepts_relative_temporary_file_name(name: str) -> None:
+    params = DownloadStartParams.model_validate(_download_start_params(name))
+    assert params.temporaryRelativeFileName == name
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        r"\Windows\output.part",
+        "/etc/output.part",
+        r"\\server\share\output.part",
+        "//server/share/output.part",
+    ],
+)
+def test_download_start_rejects_rooted_temporary_file_name(name: str) -> None:
+    # A rooted name makes job_directory / name resolve outside the job directory
+    # (pathlib drops the left operand's directory on Windows), which would let an
+    # engine write or delete a file anywhere on the drive.
+    with pytest.raises(ValidationError, match="relative to the job directory"):
+        DownloadStartParams.model_validate(_download_start_params(name))

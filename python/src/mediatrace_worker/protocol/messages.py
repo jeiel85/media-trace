@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from datetime import datetime
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
@@ -111,6 +112,14 @@ class DownloadStartParams(StrictModel):
             raise ValueError("secretLeases entries must use ReadOnce access mode")
         if re.search(_TEMP_FILENAME_FORBIDDEN_PATTERN, self.temporaryRelativeFileName):
             raise ValueError("temporaryRelativeFileName contains forbidden characters")
+        # The forbidden-character pattern above blocks ".." segments and drive letters
+        # (":"), but not a rooted name: on Windows, job_directory / "\Windows\x" (or
+        # "/x", or a "\\server\share" UNC prefix) discards the job directory and
+        # resolves against the drive root, so the engine would write - or, for an
+        # existing file without resume metadata, delete - a file outside the job lease.
+        name = self.temporaryRelativeFileName
+        if PureWindowsPath(name).anchor or PurePosixPath(name).is_absolute():
+            raise ValueError("temporaryRelativeFileName must be relative to the job directory")
         return self
 
 
